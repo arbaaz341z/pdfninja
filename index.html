@@ -3,10 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF Ninja | AZ Documents</title>
+    <title>PDF Ninja | Visual Editor</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- PDF.js for rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
         tailwind.config = {
             theme: {
                 extend: {
@@ -55,6 +59,66 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        
+        /* Custom scrollbar for PDF Viewer */
+        .pdf-viewer-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .pdf-viewer-container::-webkit-scrollbar-track {
+            background: #0B132B; 
+        }
+        .pdf-viewer-container::-webkit-scrollbar-thumb {
+            background: #4B5563; 
+            border-radius: 4px;
+        }
+        .pdf-viewer-container::-webkit-scrollbar-thumb:hover {
+            background: #6B7280; 
+        }
+        
+        /* Text Mask Box */
+        .text-mask-box {
+            position: absolute;
+            background-color: white;
+            color: black;
+            border: 2px dashed #FFD700;
+            padding: 4px;
+            min-width: 100px;
+            min-height: 24px;
+            outline: none;
+            cursor: move;
+            resize: both;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            font-family: Helvetica, Arial, sans-serif;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .text-mask-box:focus {
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.3);
+            z-index: 50;
+        }
+        .text-mask-box::before {
+            content: '×';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 60;
+        }
+        .text-mask-box:hover::before {
+            display: flex;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-vividYellow selection:text-deepBlue">
@@ -65,304 +129,429 @@
             <svg class="w-8 h-8 text-vividYellow" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
             </svg>
-            <h1 class="text-xl font-bold tracking-tight text-crispWhite">PDF<span class="text-vividYellow">Ninja</span></h1>
+            <h1 class="text-xl font-bold tracking-tight text-crispWhite">PDF<span class="text-vividYellow">Ninja</span> Visual Editor</h1>
         </div>
         <div class="hidden sm:flex items-center gap-2 bg-deepBlue px-3 py-1.5 rounded-full border border-vividYellow/30">
             <span class="relative flex h-2.5 w-2.5">
               <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-vividYellow opacity-75"></span>
               <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-vividYellow"></span>
             </span>
-            <span class="text-xs font-semibold text-vividYellow uppercase tracking-wider">Unlimited Processing</span>
+            <span class="text-xs font-semibold text-vividYellow uppercase tracking-wider">WYSIWYG Masking</span>
         </div>
     </header>
 
     <!-- Main Content -->
-    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-4xl mx-auto">
+    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-5xl mx-auto">
         
-        <div class="text-center mb-10">
-            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Clean Your PDFs <br/> <span class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Instantly.</span></h2>
+        <div id="introHeader" class="text-center mb-10 transition-all duration-500">
+            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Visually Mask <br/> <span class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Unwanted Content.</span></h2>
             <p class="text-mutedGray text-base md:text-lg max-w-2xl mx-auto">
-                100% Client-side processing. Zero server uploads. Absolute privacy. <br class="hidden sm:block"/> Drop your PDF to strip background artifacts and watermarks.
+                Draw white text boxes directly over watermarks, headers, or any underlying text.
             </p>
         </div>
 
-        <!-- Dropzone Card -->
-        <div class="w-full bg-elevatedBlue rounded-2xl shadow-2xl p-6 md:p-10 border border-gray-800">
-            
+        <!-- Dropzone -->
+        <div id="dropzoneContainer" class="w-full bg-elevatedBlue rounded-2xl shadow-2xl p-6 md:p-10 border border-gray-800 transition-all duration-500">
             <div id="dropzone" class="dropzone-transition relative w-full h-64 border-2 border-dashed border-gray-600 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-vividYellow bg-deepBlue hover:bg-opacity-80 group">
                 <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="application/pdf">
-                
                 <div class="flex flex-col items-center justify-center pointer-events-none" id="dropzoneContent">
                     <svg class="w-16 h-16 text-mutedGray group-hover:text-vividYellow transition-colors duration-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                     </svg>
                     <p class="text-lg font-medium text-crispWhite mb-1 group-hover:text-vividYellow transition-colors duration-300">Drag & Drop your PDF here</p>
-                    <p class="text-sm text-mutedGray">or click to browse from your device</p>
+                    <p class="text-sm text-mutedGray">to begin visual editing</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visual Editor Panel (Hidden initially) -->
+        <div id="editorPanel" class="hidden w-full flex-col bg-elevatedBlue rounded-2xl shadow-2xl border border-gray-800 overflow-hidden mt-2">
+            
+            <!-- Editor Toolbar -->
+            <div class="bg-deepBlue p-4 border-b border-gray-700 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4 bg-elevatedBlue px-4 py-2 rounded-lg border border-gray-700">
+                    <button id="prevPageBtn" class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <span class="text-sm font-semibold font-mono text-crispWhite" id="pageIndicator">Page 1 / ?</span>
+                    <button id="nextPageBtn" class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
                 </div>
 
-                <div class="hidden flex-col items-center justify-center pointer-events-none" id="fileSelectedContent">
-                    <svg class="w-16 h-16 text-vividYellow mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <p class="text-lg font-bold text-vividYellow mb-1 truncate max-w-[250px] md:max-w-sm" id="selectedFileName">filename.pdf</p>
-                    <p class="text-sm text-mutedGray" id="selectedFileSize">0 MB</p>
+                <div class="flex items-center gap-3">
+                    <label class="text-xs text-mutedGray uppercase tracking-wider font-semibold">Font Size:</label>
+                    <select id="editorFontSize" class="bg-deepBlue border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-crispWhite focus:outline-none focus:border-vividYellow">
+                        <option value="12">12 pt</option>
+                        <option value="16" selected>16 pt</option>
+                        <option value="20">20 pt</option>
+                        <option value="24">24 pt</option>
+                        <option value="32">32 pt</option>
+                    </select>
+                </div>
+
+                <div class="text-xs text-vividYellow bg-vividYellow/10 px-3 py-1.5 rounded border border-vividYellow/30">
+                    💡 Click anywhere on the page to add a masking text box.
                 </div>
             </div>
 
-            <!-- Smart Heuristics Toggle -->
-            <div class="mt-6 flex items-center justify-between bg-deepBlue p-4 rounded-lg border border-gray-700 hover:border-gray-500 transition-colors">
-                <div>
-                    <h3 class="text-sm font-semibold text-crispWhite">Smart Heuristics</h3>
-                    <p class="text-xs text-mutedGray">Preserves valid images. Only removes recurring watermarks.</p>
+            <!-- PDF Canvas Area -->
+            <div id="pdfViewerContainer" class="pdf-viewer-container relative w-full overflow-auto bg-gray-900 flex justify-center items-start p-8" style="height: 65vh;">
+                <!-- A wrapper to keep canvas and overlay exactly aligned -->
+                <div id="pageWrapper" class="relative shadow-2xl bg-white transition-opacity duration-300" style="opacity: 0;">
+                    <canvas id="pdfCanvas" class="block"></canvas>
+                    <div id="overlayLayer" class="absolute top-0 left-0 w-full h-full cursor-crosshair"></div>
                 </div>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="smartModeToggle" class="sr-only peer" checked>
-                    <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
-                </label>
             </div>
 
-            <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div class="text-sm text-mutedGray flex-1" id="statusMessage">
-                    Waiting for file input...
+            <!-- Pre-processing Options -->
+            <div class="bg-deepBlue p-4 border-t border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div class="flex flex-col gap-4">
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="preScrubToggle" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
+                        <span class="ml-3 text-sm font-semibold text-mutedGray group-hover:text-crispWhite transition-colors">Auto-remove Structural Watermarks First</span>
+                    </label>
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="applyAllPagesToggle" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
+                        <span class="ml-3 text-sm font-semibold text-vividYellow">Apply Text Masks to All Pages</span>
+                    </label>
                 </div>
-                <button id="processBtn" disabled class="w-full sm:w-auto px-8 py-3.5 bg-gray-700 text-gray-400 font-bold rounded-lg transition-all duration-300 flex items-center justify-center gap-2 cursor-not-allowed">
-                    <span id="btnText">Clean Document</span>
-                    <svg class="w-5 h-5" id="btnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display: none;">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                    </svg>
-                    <div class="loader hidden" id="btnLoader"></div>
+                
+                <button id="exportBtn" class="px-8 py-3 bg-vividYellow text-deepBlue font-bold rounded-lg hover:bg-yellow-400 hover:shadow-[0_0_15px_rgba(255,215,0,0.4)] transition-all duration-300 flex items-center gap-2">
+                    <span id="exportBtnText">Save & Export PDF</span>
+                    <svg class="w-5 h-5" id="exportBtnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <div class="loader hidden" id="exportLoader"></div>
                 </button>
             </div>
             
-            <div id="errorBox" class="hidden mt-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-sm">
-            </div>
+            <div id="errorBox" class="hidden m-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-sm"></div>
         </div>
 
     </main>
 
-    <!-- Footer -->
-    <footer class="w-full border-t border-gray-800 bg-deepBlue py-6 text-center mt-auto">
-        <p class="text-mutedGray text-sm">
-            Built for AZ Documents. Powered by <span class="text-crispWhite font-medium">pdf-lib</span>.
-        </p>
-    </footer>
-
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const dropzone = document.getElementById('dropzone');
+            // UI Elements
+            const dropzoneContainer = document.getElementById('dropzoneContainer');
             const fileInput = document.getElementById('fileInput');
-            const dropzoneContent = document.getElementById('dropzoneContent');
-            const fileSelectedContent = document.getElementById('fileSelectedContent');
-            const selectedFileName = document.getElementById('selectedFileName');
-            const selectedFileSize = document.getElementById('selectedFileSize');
-            const processBtn = document.getElementById('processBtn');
-            const btnText = document.getElementById('btnText');
-            const btnIcon = document.getElementById('btnIcon');
-            const btnLoader = document.getElementById('btnLoader');
-            const statusMessage = document.getElementById('statusMessage');
+            const introHeader = document.getElementById('introHeader');
+            const editorPanel = document.getElementById('editorPanel');
+            const pageWrapper = document.getElementById('pageWrapper');
+            const pdfCanvas = document.getElementById('pdfCanvas');
+            const overlayLayer = document.getElementById('overlayLayer');
+            
+            const prevPageBtn = document.getElementById('prevPageBtn');
+            const nextPageBtn = document.getElementById('nextPageBtn');
+            const pageIndicator = document.getElementById('pageIndicator');
+            const editorFontSize = document.getElementById('editorFontSize');
+            const preScrubToggle = document.getElementById('preScrubToggle');
+            const applyAllPagesToggle = document.getElementById('applyAllPagesToggle');
+            const exportBtn = document.getElementById('exportBtn');
+            const exportBtnText = document.getElementById('exportBtnText');
+            const exportBtnIcon = document.getElementById('exportBtnIcon');
+            const exportLoader = document.getElementById('exportLoader');
             const errorBox = document.getElementById('errorBox');
-            const smartModeToggle = document.getElementById('smartModeToggle');
 
+            // State
             let currentFile = null;
+            let fileArrayBuffer = null;
+            let pdfjsDoc = null;
+            let pageNum = 1;
+            let totalPages = 0;
+            let renderTask = null;
+            let isRendering = false;
+            
+            const VISUAL_SCALE = 1.5; // Scale factor for canvas rendering to ensure good resolution
 
-            // --- UI Handlers ---
+            // Store user text boxes per page: pageAnnotations[pageNum] = [ {x, y, width, height, text, fontSize} ]
+            let pageAnnotations = {};
 
+            // --- Error Handling ---
             const showError = (msg) => {
                 errorBox.innerHTML = `<strong>Error:</strong> ${msg}`;
                 errorBox.classList.remove('hidden');
                 console.error("PDF Ninja Error:", msg);
             };
-
             const hideError = () => {
                 errorBox.classList.add('hidden');
-                errorBox.innerHTML = '';
             };
 
-            const updateStatus = (msg, isSuccess = false) => {
-                statusMessage.innerHTML = msg;
-                if(isSuccess) {
-                    statusMessage.classList.remove('text-mutedGray');
-                    statusMessage.classList.add('text-vividYellow');
-                } else {
-                    statusMessage.classList.add('text-mutedGray');
-                    statusMessage.classList.remove('text-vividYellow');
-                }
-                console.log(`Status: ${msg}`);
-            };
-
-            const formatBytes = (bytes, decimals = 2) => {
-                if (bytes === 0) return '0 Bytes';
-                const k = 1024;
-                const dm = decimals < 0 ? 0 : decimals;
-                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-                const i = Math.floor(Math.log(bytes) / Math.log(k));
-                return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-            };
-
-            const handleFileSelect = (file) => {
+            // --- File Loading ---
+            const handleFileSelect = async (file) => {
                 hideError();
-                if (!file) return;
-                
-                if (file.type !== 'application/pdf') {
-                    showError('Invalid file type. Strictly accepts application/pdf.');
-                    resetFileState();
+                if (!file || file.type !== 'application/pdf') {
+                    showError('Invalid file type. Please upload a PDF.');
                     return;
                 }
 
                 currentFile = file;
                 
-                dropzoneContent.classList.add('hidden');
-                fileSelectedContent.classList.remove('hidden');
-                fileSelectedContent.classList.add('flex');
-                
-                selectedFileName.textContent = file.name;
-                selectedFileSize.textContent = formatBytes(file.size);
+                try {
+                    // Hide intro, show editor
+                    dropzoneContainer.classList.add('hidden');
+                    introHeader.classList.add('hidden');
+                    editorPanel.classList.remove('hidden');
+                    editorPanel.classList.add('flex');
+                    
+                    exportBtnText.textContent = 'Loading...';
+                    exportBtn.disabled = true;
 
-                processBtn.disabled = false;
-                processBtn.classList.remove('bg-gray-700', 'text-gray-400', 'cursor-not-allowed');
-                processBtn.classList.add('bg-vividYellow', 'text-deepBlue', 'hover:bg-yellow-400', 'hover:shadow-[0_0_15px_rgba(255,215,0,0.4)]');
-                btnIcon.style.display = 'block';
-                
-                updateStatus('File loaded into memory. Ready to process.');
-            };
+                    // Read file
+                    fileArrayBuffer = await file.arrayBuffer();
+                    
+                    // Load into PDF.js
+                    const loadingTask = pdfjsLib.getDocument({ data: fileArrayBuffer });
+                    pdfjsDoc = await loadingTask.promise;
+                    totalPages = pdfjsDoc.numPages;
+                    pageNum = 1;
+                    
+                    // Initialize empty annotations for all pages
+                    for(let i=1; i<=totalPages; i++) {
+                        pageAnnotations[i] = [];
+                    }
 
-            const resetFileState = () => {
-                currentFile = null;
-                fileInput.value = '';
-                
-                dropzoneContent.classList.remove('hidden');
-                fileSelectedContent.classList.add('hidden');
-                fileSelectedContent.classList.remove('flex');
-                
-                processBtn.disabled = true;
-                processBtn.classList.add('bg-gray-700', 'text-gray-400', 'cursor-not-allowed');
-                processBtn.classList.remove('bg-vividYellow', 'text-deepBlue', 'hover:bg-yellow-400', 'hover:shadow-[0_0_15px_rgba(255,215,0,0.4)]');
-                btnIcon.style.display = 'none';
-                
-                updateStatus('Waiting for file input...');
-            };
+                    exportBtnText.textContent = 'Save & Export PDF';
+                    exportBtn.disabled = false;
 
-            const setProcessingState = (isProcessing) => {
-                if (isProcessing) {
-                    processBtn.disabled = true;
-                    processBtn.classList.add('opacity-80', 'cursor-wait');
-                    btnText.textContent = 'Processing...';
-                    btnIcon.style.display = 'none';
-                    btnLoader.classList.remove('hidden');
-                    dropzone.classList.add('pointer-events-none', 'opacity-50');
-                } else {
-                    processBtn.disabled = false;
-                    processBtn.classList.remove('opacity-80', 'cursor-wait');
-                    btnText.textContent = 'Clean Document';
-                    btnIcon.style.display = 'block';
-                    btnLoader.classList.add('hidden');
-                    dropzone.classList.remove('pointer-events-none', 'opacity-50');
+                    await renderPage(pageNum);
+
+                } catch (error) {
+                    showError(`Failed to load PDF via pdf.js: ${error.message}`);
+                    editorPanel.classList.add('hidden');
+                    dropzoneContainer.classList.remove('hidden');
                 }
             };
 
-            // --- Drag & Drop Events ---
-
-            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-                dropzone.addEventListener(eventName, preventDefaults, false);
-            });
-
-            function preventDefaults(e) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
-
-            ['dragenter', 'dragover'].forEach(eventName => {
-                dropzone.addEventListener(eventName, () => {
-                    dropzone.classList.add('border-vividYellow', 'bg-opacity-80');
-                    dropzone.classList.remove('border-gray-600');
-                }, false);
-            });
-
-            ['dragleave', 'drop'].forEach(eventName => {
-                dropzone.addEventListener(eventName, () => {
-                    dropzone.classList.remove('border-vividYellow', 'bg-opacity-80');
-                    dropzone.classList.add('border-gray-600');
-                }, false);
-            });
-
-            dropzone.addEventListener('drop', (e) => {
-                const dt = e.dataTransfer;
-                const files = dt.files;
-                if (files.length > 0) {
-                    handleFileSelect(files[0]);
-                }
-            });
-
-            fileInput.addEventListener('change', function() {
-                if (this.files.length > 0) {
-                    handleFileSelect(this.files[0]);
-                }
-            });
-
-            // --- PDF Processing Engine ---
-            
-            processBtn.addEventListener('click', async () => {
-                if (!currentFile) return;
-
-                hideError();
-                setProcessingState(true);
-                updateStatus('Reading file array buffer...', false);
+            // --- PDF.js Rendering ---
+            const renderPage = async (num) => {
+                if (isRendering) return;
+                isRendering = true;
+                
+                pageWrapper.style.opacity = '0.5';
 
                 try {
-                    // Step A: Read file into array buffer
-                    const arrayBuffer = await currentFile.arrayBuffer();
+                    const page = await pdfjsDoc.getPage(num);
+                    const viewport = page.getViewport({ scale: VISUAL_SCALE });
+
+                    // Prepare canvas using PDF page dimensions
+                    const ctx = pdfCanvas.getContext('2d');
+                    pdfCanvas.height = viewport.height;
+                    pdfCanvas.width = viewport.width;
+
+                    // Size the interactive overlay identically
+                    overlayLayer.style.width = viewport.width + 'px';
+                    overlayLayer.style.height = viewport.height + 'px';
+
+                    // Render PDF page into canvas context
+                    const renderContext = {
+                        canvasContext: ctx,
+                        viewport: viewport
+                    };
+                    renderTask = page.render(renderContext);
+                    await renderTask.promise;
                     
-                    updateStatus('Loading binary data stream...', false);
+                    // Restore previously saved annotations for this page
+                    restoreAnnotationsToDOM(num);
+
+                    // Update UI
+                    pageIndicator.textContent = `Page ${num} / ${totalPages}`;
+                    prevPageBtn.disabled = num <= 1;
+                    nextPageBtn.disabled = num >= totalPages;
                     
-                    // Step B: Load the binary data stream
-                    const { PDFDocument, PDFName } = PDFLib;
-                    const pdfDoc = await PDFDocument.load(arrayBuffer);
+                    pageWrapper.style.opacity = '1';
+                } catch (err) {
+                    console.error("Render error:", err);
+                } finally {
+                    isRendering = false;
+                }
+            };
+
+            const queueRenderPage = (num) => {
+                if (renderTask) {
+                    renderTask.cancel();
+                }
+                renderPage(num);
+            };
+
+            const changePage = (offset) => {
+                // Save current DOM state before leaving page
+                saveAnnotationsFromDOM(pageNum);
+                
+                const newPage = pageNum + offset;
+                if (newPage >= 1 && newPage <= totalPages) {
+                    pageNum = newPage;
+                    queueRenderPage(pageNum);
+                }
+            };
+
+            prevPageBtn.addEventListener('click', () => changePage(-1));
+            nextPageBtn.addEventListener('click', () => changePage(1));
+
+            // --- Interactive Overlay Logic ---
+            const saveAnnotationsFromDOM = (pNum) => {
+                const boxes = overlayLayer.querySelectorAll('.text-mask-box');
+                const arr = [];
+                boxes.forEach(box => {
+                    arr.push({
+                        x: parseFloat(box.style.left),
+                        y: parseFloat(box.style.top),
+                        width: box.offsetWidth, // Get actual rendered dimensions
+                        height: box.offsetHeight,
+                        text: box.innerText,
+                        fontSize: parseInt(box.style.fontSize)
+                    });
+                });
+                pageAnnotations[pNum] = arr;
+            };
+
+            const restoreAnnotationsToDOM = (pNum) => {
+                overlayLayer.innerHTML = ''; // clear current
+                const arr = pageAnnotations[pNum] || [];
+                arr.forEach(ann => {
+                    createTextBoxInDOM(ann.x, ann.y, ann.text, ann.width, ann.height, ann.fontSize);
+                });
+            };
+
+            const createTextBoxInDOM = (x, y, text = '', w = null, h = null, fSize = null) => {
+                const box = document.createElement('div');
+                box.className = "text-mask-box";
+                box.contentEditable = true;
+                box.innerText = text;
+                
+                box.style.left = x + 'px';
+                box.style.top = y + 'px';
+                
+                const fontSizeToUse = fSize || parseInt(editorFontSize.value);
+                box.style.fontSize = fontSizeToUse + 'px';
+
+                if (w) box.style.width = w + 'px';
+                if (h) box.style.height = h + 'px';
+
+                // Add delete cross handler
+                box.addEventListener('click', (e) => {
+                    // Hack to detect click on pseudo element "before" (top right)
+                    if (e.offsetX > box.offsetWidth - 15 && e.offsetY < 15) {
+                        box.remove();
+                    }
+                    e.stopPropagation();
+                });
+
+                // Drag Logic
+                let isDragging = false;
+                let startX, startY, initialLeft, initialTop;
+
+                box.addEventListener('mousedown', (e) => {
+                    // Ignore drag if clicking bottom right corner (CSS resize handle)
+                    if (e.offsetX > box.offsetWidth - 15 && e.offsetY > box.offsetHeight - 15) return;
                     
-                    updateStatus('Inspecting structural page nodes...', false);
-                    
-                    // Step C: Traverse pages
+                    // Don't drag if text is actively being selected
+                    if (document.activeElement === box) return;
+
+                    isDragging = true;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    initialLeft = parseFloat(box.style.left || 0);
+                    initialTop = parseFloat(box.style.top || 0);
+                    e.stopPropagation();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    box.style.left = (initialLeft + dx) + 'px';
+                    box.style.top = (initialTop + dy) + 'px';
+                });
+
+                window.addEventListener('mouseup', () => {
+                    isDragging = false;
+                });
+
+                // Delete on Escape
+                box.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        box.blur();
+                        if (box.innerText.trim() === '') {
+                            box.remove();
+                        }
+                    }
+                });
+
+                overlayLayer.appendChild(box);
+                
+                // Focus newly created box if empty
+                if (text === '') {
+                    box.focus();
+                }
+            };
+
+            overlayLayer.addEventListener('click', (e) => {
+                if (e.target !== overlayLayer) return;
+                createTextBoxInDOM(e.offsetX, e.offsetY);
+            });
+
+            // --- Drag and Drop Init ---
+            fileInput.addEventListener('change', function() {
+                if (this.files.length > 0) handleFileSelect(this.files[0]);
+            });
+            const dropzone = document.getElementById('dropzone');
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, ev => ev.preventDefault()));
+            ['dragenter', 'dragover'].forEach(e => dropzone.addEventListener(e, () => dropzone.classList.add('border-vividYellow')));
+            ['dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, () => dropzone.classList.remove('border-vividYellow')));
+            dropzone.addEventListener('drop', (e) => {
+                if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
+            });
+
+            // --- Final PDF Compilation Engine ---
+            exportBtn.addEventListener('click', async () => {
+                // Ensure current page annotations are saved
+                saveAnnotationsFromDOM(pageNum);
+
+                hideError();
+                exportBtn.disabled = true;
+                exportBtnText.textContent = 'Compiling...';
+                exportBtnIcon.style.display = 'none';
+                exportLoader.classList.remove('hidden');
+
+                try {
+                    const { PDFDocument, PDFName, StandardFonts, rgb } = PDFLib;
+                    // Load the original raw buffer from the file blob again to avoid detached ArrayBuffer issue
+                    const freshArrayBuffer = await currentFile.arrayBuffer();
+                    const pdfDoc = await PDFDocument.load(freshArrayBuffer);
                     const pages = pdfDoc.getPages();
-                    let objectsRemovedCount = 0;
-                    
-                    const isSmartMode = smartModeToggle.checked;
-                    const totalPages = pages.length;
-                    const watermarkSignatures = new Set();
 
-                    // --- First Pass: Identify Recurring Signatures (Smart Mode) ---
-                    if (isSmartMode) {
-                        updateStatus('Analyzing document for recurring watermarks...', false);
+                    // Step 1: Ninja Scrubbing (If enabled)
+                    if (preScrubToggle.checked) {
                         const artifactSignatures = {};
-
-                        for (let i = 0; i < totalPages; i++) {
+                        // Pass 1
+                        for (let i = 0; i < pages.length; i++) {
                             const pageNode = pages[i].node;
                             if (pageNode.has(PDFName.of('Resources'))) {
-                                let resources = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
-                                if (resources && resources.has && resources.has(PDFName.of('XObject'))) {
-                                    let xObjects = pdfDoc.context.lookup(resources.get(PDFName.of('XObject')));
+                                let res = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
+                                if (res && res.has && res.has(PDFName.of('XObject'))) {
+                                    let xObjects = pdfDoc.context.lookup(res.get(PDFName.of('XObject')));
                                     if (xObjects && typeof xObjects.keys === 'function') {
                                         const keys = xObjects.keys();
-                                        for (let j = 0; j < keys.length; j++) {
-                                            const key = keys[j];
+                                        for (const key of keys) {
                                             let dictObj = pdfDoc.context.lookup(xObjects.get(key));
                                             if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
-
                                             if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
-                                                let subtype = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
-                                                let subtypeStr = subtype ? subtype.decodeText() : '';
-                                                
+                                                let st = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
+                                                let subtypeStr = st ? st.decodeText() : '';
                                                 if (subtypeStr === 'Image' || subtypeStr === 'Form') {
-                                                    let signature = subtypeStr;
+                                                    let sig = subtypeStr;
                                                     if (subtypeStr === 'Image') {
                                                         let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
                                                         let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
-                                                        signature += `_${w}x${h}`;
+                                                        sig += `_${w}x${h}`;
                                                     } else if (subtypeStr === 'Form') {
                                                         let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
-                                                        signature += `_${bbox}`;
+                                                        sig += `_${bbox}`;
                                                     }
-                                                    
-                                                    if (!artifactSignatures[signature]) artifactSignatures[signature] = new Set();
-                                                    artifactSignatures[signature].add(i);
+                                                    if (!artifactSignatures[sig]) artifactSignatures[sig] = new Set();
+                                                    artifactSignatures[sig].add(i);
                                                 }
                                             }
                                         }
@@ -371,81 +560,38 @@
                             }
                         }
 
-                        // Determine watermarks based on frequency heuristics
+                        const watermarkSignatures = new Set();
                         for (const [sig, pageSet] of Object.entries(artifactSignatures)) {
-                            // If an image/form appears on more than 30% of pages, or on multiple pages in a small document
-                            if ((pageSet.size / totalPages > 0.3) || (totalPages > 1 && pageSet.size > 1 && totalPages <= 3)) {
+                            if ((pageSet.size / pages.length > 0.3) || (pages.length > 1 && pageSet.size > 1 && pages.length <= 3)) {
                                 watermarkSignatures.add(sig);
-                                console.log(`Smart Heuristic: Flagged watermark signature ${sig} (found on ${pageSet.size} pages)`);
                             }
                         }
-                    }
 
-                    updateStatus(isSmartMode ? 'Selectively removing watermarks...' : 'Aggressively removing all backgrounds/images...', false);
-
-                    // --- Second Pass: Execution & Removal ---
-                    for (let i = 0; i < pages.length; i++) {
-                        const page = pages[i];
-                        const pageNode = page.node;
-                        
-                        // Step D: Target /Resources -> /XObject
-                        if (pageNode.has(PDFName.of('Resources'))) {
-                            let resources = pageNode.get(PDFName.of('Resources'));
-                            resources = pdfDoc.context.lookup(resources);
-                            
-                            if (resources && resources.has && resources.has(PDFName.of('XObject'))) {
-                                let xObjects = resources.get(PDFName.of('XObject'));
-                                xObjects = pdfDoc.context.lookup(xObjects);
-                                
-                                // Step E: Loop over XObject keys
-                                if (xObjects && typeof xObjects.keys === 'function') {
-                                    const keys = xObjects.keys();
-                                    for (let j = 0; j < keys.length; j++) {
-                                        const key = keys[j];
-                                        let xObjectDict = xObjects.get(key);
-                                        
-                                        // Resolve reference using context.lookup which safely handles both references and direct objects
-                                        let dictObj = pdfDoc.context.lookup(xObjectDict);
-                                        
-                                        // If the object is a PDFStream, its properties are encapsulated inside .dict
-                                        if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) {
-                                            dictObj = dictObj.dict;
-                                        }
-
-                                        if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
-                                            let subtype = dictObj.get(PDFName.of('Subtype'));
-                                            subtype = pdfDoc.context.lookup(subtype);
-                                            let subtypeStr = subtype ? subtype.decodeText() : '';
-                                            
-                                            // Check for /Image or /Form
-                                            if (subtypeStr === 'Image' || subtypeStr === 'Form') {
-                                                
-                                                let shouldRemove = false;
-                                                
-                                                if (isSmartMode) {
-                                                    let signature = subtypeStr;
+                        // Pass 2 Removal
+                        for (let i = 0; i < pages.length; i++) {
+                            const pageNode = pages[i].node;
+                            if (pageNode.has(PDFName.of('Resources'))) {
+                                let res = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
+                                if (res && res.has && res.has(PDFName.of('XObject'))) {
+                                    let xObjects = pdfDoc.context.lookup(res.get(PDFName.of('XObject')));
+                                    if (xObjects && typeof xObjects.keys === 'function') {
+                                        for (const key of xObjects.keys()) {
+                                            let dictObj = pdfDoc.context.lookup(xObjects.get(key));
+                                            if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
+                                            if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
+                                                let st = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
+                                                let subtypeStr = st ? st.decodeText() : '';
+                                                if (subtypeStr === 'Image' || subtypeStr === 'Form') {
+                                                    let sig = subtypeStr;
                                                     if (subtypeStr === 'Image') {
                                                         let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
                                                         let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
-                                                        signature += `_${w}x${h}`;
+                                                        sig += `_${w}x${h}`;
                                                     } else if (subtypeStr === 'Form') {
                                                         let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
-                                                        signature += `_${bbox}`;
+                                                        sig += `_${bbox}`;
                                                     }
-                                                    
-                                                    // Only remove if it matched our recurring signature heuristic
-                                                    if (watermarkSignatures.has(signature)) {
-                                                        shouldRemove = true;
-                                                    }
-                                                } else {
-                                                    // Aggressive Mode: remove all
-                                                    shouldRemove = true;
-                                                }
-
-                                                if (shouldRemove) {
-                                                    console.log(`Removed XObject key: ${key.decodeText()} (Type: ${subtypeStr}) on page ${i+1}`);
-                                                    xObjects.delete(key);
-                                                    objectsRemovedCount++;
+                                                    if (watermarkSignatures.has(sig)) xObjects.delete(key);
                                                 }
                                             }
                                         }
@@ -455,51 +601,99 @@
                         }
                     }
 
-                    if (objectsRemovedCount === 0) {
-                        showError(isSmartMode ? "Smart Heuristics Notice: No recurring watermarks found. Try disabling 'Smart Heuristics' if the watermark is still present." : "Flattened Layer Notice: No removable vector/image layers found. The file may contain flat, scanned image matrices instead of native vector layers.");
-                    } else {
-                        updateStatus(`Successfully removed ${objectsRemovedCount} background artifacts. Compiling binary...`, true);
+                    // Step 2: Overlay Visual Annotations
+                    const helveticaFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+                    // Aggregate annotations if "Apply to All Pages" is checked
+                    let globalAnnotations = [];
+                    if (applyAllPagesToggle.checked) {
+                        for (let p = 1; p <= pages.length; p++) {
+                            const anns = pageAnnotations[p] || [];
+                            globalAnnotations.push(...anns);
+                        }
                     }
 
-                    // Step F: Serialize
+                    for (let i = 0; i < pages.length; i++) {
+                        const pageNumIndex = i + 1; // 1-indexed for our state
+                        
+                        // Decide whether to use page-specific annotations or the global aggregated list
+                        const annotations = applyAllPagesToggle.checked ? globalAnnotations : (pageAnnotations[pageNumIndex] || []);
+                        
+                        if (!annotations || annotations.length === 0) continue;
+
+                        const page = pages[i];
+                        const { height: pdfNativeHeight } = page.getSize();
+                        
+                        // Convert canvas scale back to PDF scale
+                        const SCALE = VISUAL_SCALE;
+
+                        annotations.forEach(ann => {
+                            // Unscale dimensions
+                            const pdfW = ann.width / SCALE;
+                            const pdfH = ann.height / SCALE;
+                            const pdfFontSize = ann.fontSize / SCALE;
+                            
+                            // Convert Top-Left coords (Canvas) to Bottom-Left coords (pdf-lib native)
+                            const pdfX = ann.x / SCALE;
+                            const pdfY = pdfNativeHeight - (ann.y / SCALE) - pdfH;
+
+                            // 1. Draw solid white masking rectangle
+                            page.drawRectangle({
+                                x: pdfX,
+                                y: pdfY,
+                                width: pdfW,
+                                height: pdfH,
+                                color: rgb(1, 1, 1), // Pure White
+                            });
+
+                            // 2. Draw user text
+                            if (ann.text.trim() !== '') {
+                                // Simple line break handling
+                                const lines = ann.text.split('\n');
+                                const lineHeight = pdfFontSize * 1.2;
+                                
+                                for (let l = 0; l < lines.length; l++) {
+                                    page.drawText(lines[l], {
+                                        x: pdfX + 4, // 4pt visual padding
+                                        y: pdfY + pdfH - pdfFontSize - 2 - (l * lineHeight),
+                                        size: pdfFontSize,
+                                        font: helveticaFont,
+                                        color: rgb(0, 0, 0), // Black text
+                                    });
+                                }
+                            }
+                        });
+                    }
+
+                    // Step 3: Serialize & Download
                     const modifiedPdfBytes = await pdfDoc.save();
-                    
-                    // Generate Blob URL
                     const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
                     const url = URL.createObjectURL(blob);
                     
-                    // Step G: Trigger Download
                     const downloadLink = document.createElement('a');
                     downloadLink.href = url;
-                    
-                    const originalName = currentFile.name;
-                    downloadLink.download = `PDF_Ninja_${originalName}`;
-                    
+                    downloadLink.download = `PDF_Ninja_Edited_${currentFile.name}`;
                     document.body.appendChild(downloadLink);
                     downloadLink.click();
                     document.body.removeChild(downloadLink);
                     
-                    // Memory Recovery
-                    setTimeout(() => {
-                        URL.revokeObjectURL(url);
-                        console.log("Memory recovered: Object URL revoked.");
-                    }, 1000);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-                    updateStatus(`Download complete! Cleaned ${objectsRemovedCount} elements.`, true);
+                    // Reset Editor UI if needed, or keep for further edits
+                    exportBtnText.textContent = 'Saved Successfully!';
+                    setTimeout(() => {
+                        exportBtnText.textContent = 'Save & Export PDF';
+                    }, 3000);
 
                 } catch (error) {
-                    showError(`File corruption or execution failure: ${error.message}`);
+                    showError(`Failed to compile PDF: ${error.message}`);
+                    exportBtnText.textContent = 'Save & Export PDF';
                 } finally {
-                    setProcessingState(false);
-                    // Reset to clean state after short delay
-                    setTimeout(() => {
-                        if(document.getElementById('statusMessage').textContent.includes('Download complete')) {
-                           resetFileState(); 
-                        }
-                    }, 4000);
+                    exportBtn.disabled = false;
+                    exportBtnIcon.style.display = 'block';
+                    exportLoader.classList.add('hidden');
                 }
             });
-
         });
     </script>
 </body>
