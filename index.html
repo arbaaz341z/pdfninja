@@ -60,7 +60,6 @@
             100% { transform: rotate(360deg); }
         }
         
-        /* Custom scrollbar for PDF Viewer */
         .pdf-viewer-container::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -76,12 +75,8 @@
             background: #6B7280; 
         }
         
-        /* Text Mask Box */
         .text-mask-box {
             position: absolute;
-            background-color: white;
-            color: black;
-            border: 2px dashed #FFD700;
             padding: 4px;
             min-width: 100px;
             min-height: 24px;
@@ -93,9 +88,25 @@
             font-family: Helvetica, Arial, sans-serif;
             white-space: pre-wrap;
             word-wrap: break-word;
+            border: 2px dashed transparent;
         }
-        .text-mask-box:focus {
-            border: 2px solid #FFD700;
+        .text-mask-box.horizontal-line {
+            min-height: 4px;
+            min-width: 50px;
+            resize: horizontal;
+            padding: 0;
+        }
+        
+        .text-mask-box.image-watermark {
+            padding: 0;
+            background-color: transparent !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .text-mask-box.active-box {
+            border: 2px dashed #FFD700;
             box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.3);
             z-index: 50;
         }
@@ -116,15 +127,45 @@
             cursor: pointer;
             z-index: 60;
         }
-        .text-mask-box:hover::before {
+        .text-mask-box.active-box::before {
             display: flex;
+        }
+        
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid #4B5563;
+            border-radius: 4px;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 80px;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #FFD700;
+            cursor: pointer;
+            margin-top: -5px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #4B5563;
+            border-radius: 2px;
         }
     </style>
 </head>
 <body class="antialiased selection:bg-vividYellow selection:text-deepBlue">
 
-    <!-- Header -->
-    <header class="w-full bg-elevatedBlue border-b border-gray-800 py-4 px-6 md:px-12 flex justify-between items-center shadow-lg">
+    <header class="w-full bg-elevatedBlue border-b border-gray-800 py-4 px-6 md:px-12 flex justify-between items-center shadow-lg z-10">
         <div class="flex items-center gap-3">
             <svg class="w-8 h-8 text-vividYellow" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
@@ -140,17 +181,15 @@
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-5xl mx-auto">
+    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-[1400px] mx-auto">
         
         <div id="introHeader" class="text-center mb-10 transition-all duration-500">
-            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Visually Mask <br/> <span class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Unwanted Content.</span></h2>
+            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Visually Mask & <br/> <span class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Annotate Documents.</span></h2>
             <p class="text-mutedGray text-base md:text-lg max-w-2xl mx-auto">
-                Draw white text boxes directly over watermarks, headers, or any underlying text.
+                Draw shapes, custom image watermarks, and colored text boxes directly over underlying content.
             </p>
         </div>
 
-        <!-- Dropzone -->
         <div id="dropzoneContainer" class="w-full bg-elevatedBlue rounded-2xl shadow-2xl p-6 md:p-10 border border-gray-800 transition-all duration-500">
             <div id="dropzone" class="dropzone-transition relative w-full h-64 border-2 border-dashed border-gray-600 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-vividYellow bg-deepBlue hover:bg-opacity-80 group">
                 <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="application/pdf">
@@ -164,66 +203,114 @@
             </div>
         </div>
 
-        <!-- Visual Editor Panel (Hidden initially) -->
         <div id="editorPanel" class="hidden w-full flex-col bg-elevatedBlue rounded-2xl shadow-2xl border border-gray-800 overflow-hidden mt-2">
             
             <!-- Editor Toolbar -->
-            <div class="bg-deepBlue p-4 border-b border-gray-700 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-4 bg-elevatedBlue px-4 py-2 rounded-lg border border-gray-700">
+            <div class="bg-deepBlue p-3 border-b border-gray-700 flex flex-wrap items-center justify-between gap-4">
+                
+                <div class="flex items-center gap-4 bg-elevatedBlue px-3 py-1.5 rounded-lg border border-gray-700">
                     <button id="prevPageBtn" class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
                     <span class="text-sm font-semibold font-mono text-crispWhite" id="pageIndicator">Page 1 / ?</span>
                     <button id="nextPageBtn" class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </button>
                 </div>
 
-                <div class="flex items-center gap-3">
-                    <label class="text-xs text-mutedGray uppercase tracking-wider font-semibold">Font Size:</label>
-                    <select id="editorFontSize" class="bg-deepBlue border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-crispWhite focus:outline-none focus:border-vividYellow">
-                        <option value="12">12 pt</option>
-                        <option value="16" selected>16 pt</option>
-                        <option value="20">20 pt</option>
-                        <option value="24">24 pt</option>
-                        <option value="32">32 pt</option>
-                    </select>
-                </div>
+                <div class="flex items-center gap-3 flex-wrap bg-elevatedBlue px-3 py-1.5 rounded-lg border border-gray-700">
+                    
+                    <div class="flex items-center gap-2 border-r border-gray-600 pr-3">
+                        <select id="editorFontSize" class="bg-deepBlue border border-gray-600 rounded px-2 py-1 text-sm text-crispWhite outline-none">
+                            <option value="12">12pt</option>
+                            <option value="16" selected>16pt</option>
+                            <option value="20">20pt</option>
+                            <option value="24">24pt</option>
+                            <option value="32">32pt</option>
+                        </select>
+                        <select id="editorFontStyle" class="bg-deepBlue border border-gray-600 rounded px-2 py-1 text-sm text-crispWhite outline-none">
+                            <option value="normal" selected>Normal</option>
+                            <option value="bold">Bold</option>
+                            <option value="italic">Italic</option>
+                            <option value="bold-italic">Bold Italic</option>
+                        </select>
+                    </div>
 
-                <div class="text-xs text-vividYellow bg-vividYellow/10 px-3 py-1.5 rounded border border-vividYellow/30">
-                    💡 Click anywhere on the page to add a masking text box.
+                    <div class="flex items-center gap-3 border-r border-gray-600 pr-3">
+                        <div class="flex items-center gap-1" title="Text Color">
+                            <label class="text-xs font-semibold text-mutedGray">A:</label>
+                            <input type="color" id="editorTextColor" value="#000000" class="w-6 h-6 p-0 border-0 cursor-pointer rounded">
+                        </div>
+                        <div class="flex items-center gap-1" title="Background Color">
+                            <label class="text-xs font-semibold text-mutedGray">BG:</label>
+                            <input type="color" id="editorBgColor" value="#FFFFFF" class="w-6 h-6 p-0 border-0 cursor-pointer rounded">
+                        </div>
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" id="editorBgTransparent" class="w-3 h-3 text-vividYellow focus:ring-vividYellow rounded bg-deepBlue border-gray-600">
+                            <span class="text-xs text-mutedGray whitespace-nowrap">Clear BG</span>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center gap-3 border-r border-gray-600 pr-3">
+                        <button id="addHLineBtn" class="text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-white px-2 py-1.5 rounded transition-colors flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                            <span class="whitespace-nowrap">Line</span>
+                        </button>
+                        
+                        <div class="relative">
+                            <input type="file" id="imageInput" class="hidden" accept="image/png, image/jpeg, image/jpg">
+                            <button id="addImageBtn" class="text-xs font-semibold bg-blue-900 hover:bg-blue-800 text-blue-100 border border-blue-700 px-2 py-1.5 rounded transition-colors flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                <span class="whitespace-nowrap">Image</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-semibold text-mutedGray">Opacity:</label>
+                        <input type="range" id="editorOpacity" min="10" max="100" value="100">
+                        <span class="text-xs text-mutedGray font-mono w-8" id="opacityLabel">100%</span>
+                        <div class="border-l border-gray-600 h-6 mx-1"></div>
+                        <button id="centerObjBtn" class="text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-white px-2 py-1 rounded transition-colors" title="Center Selected Object">
+                            Center
+                        </button>
+                    </div>
+
                 </div>
             </div>
 
-            <!-- PDF Canvas Area -->
+            <!-- PDF Canvas -->
             <div id="pdfViewerContainer" class="pdf-viewer-container relative w-full overflow-auto bg-gray-900 flex justify-center items-start p-8" style="height: 65vh;">
-                <!-- A wrapper to keep canvas and overlay exactly aligned -->
                 <div id="pageWrapper" class="relative shadow-2xl bg-white transition-opacity duration-300" style="opacity: 0;">
                     <canvas id="pdfCanvas" class="block"></canvas>
                     <div id="overlayLayer" class="absolute top-0 left-0 w-full h-full cursor-crosshair"></div>
                 </div>
             </div>
 
-            <!-- Pre-processing Options -->
-            <div class="bg-deepBlue p-4 border-t border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-6">
-                <div class="flex flex-col gap-4">
+            <!-- Footer Config -->
+            <div class="bg-deepBlue p-4 border-t border-gray-700 flex flex-col lg:flex-row items-center justify-between gap-4">
+                <div class="flex flex-col gap-3">
                     <label class="relative inline-flex items-center cursor-pointer group">
                         <input type="checkbox" id="preScrubToggle" class="sr-only peer" checked>
-                        <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
+                        <div class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-vividYellow"></div>
                         <span class="ml-3 text-sm font-semibold text-mutedGray group-hover:text-crispWhite transition-colors">Auto-remove Structural Watermarks First</span>
                     </label>
                     <label class="relative inline-flex items-center cursor-pointer group">
                         <input type="checkbox" id="applyAllPagesToggle" class="sr-only peer" checked>
-                        <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
-                        <span class="ml-3 text-sm font-semibold text-vividYellow">Apply Text Masks to All Pages</span>
+                        <div class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-vividYellow"></div>
+                        <span class="ml-3 text-sm font-semibold text-vividYellow">Apply Placed Shapes/Masks/Images to All Pages</span>
                     </label>
                 </div>
                 
-                <button id="exportBtn" class="px-8 py-3 bg-vividYellow text-deepBlue font-bold rounded-lg hover:bg-yellow-400 hover:shadow-[0_0_15px_rgba(255,215,0,0.4)] transition-all duration-300 flex items-center gap-2">
-                    <span id="exportBtnText">Save & Export PDF</span>
-                    <svg class="w-5 h-5" id="exportBtnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                    <div class="loader hidden" id="exportLoader"></div>
-                </button>
+                <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+                    <input type="text" id="customFilename" placeholder="Custom Output Filename (Optional)" class="w-full sm:w-64 bg-elevatedBlue border border-gray-600 rounded-lg px-4 py-2.5 text-sm text-crispWhite focus:outline-none focus:border-vividYellow placeholder-gray-500">
+                    
+                    <button id="exportBtn" class="w-full sm:w-auto px-6 py-2.5 bg-vividYellow text-deepBlue font-bold rounded-lg hover:bg-yellow-400 hover:shadow-[0_0_15px_rgba(255,215,0,0.4)] transition-all duration-300 flex items-center justify-center gap-2">
+                        <span id="exportBtnText" class="whitespace-nowrap">Save & Export</span>
+                        <svg class="w-5 h-5" id="exportBtnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <div class="loader hidden" id="exportLoader"></div>
+                    </button>
+                </div>
             </div>
             
             <div id="errorBox" class="hidden m-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-sm"></div>
@@ -245,9 +332,21 @@
             const prevPageBtn = document.getElementById('prevPageBtn');
             const nextPageBtn = document.getElementById('nextPageBtn');
             const pageIndicator = document.getElementById('pageIndicator');
+            
             const editorFontSize = document.getElementById('editorFontSize');
+            const editorFontStyle = document.getElementById('editorFontStyle');
+            const editorTextColor = document.getElementById('editorTextColor');
+            const editorBgColor = document.getElementById('editorBgColor');
+            const editorBgTransparent = document.getElementById('editorBgTransparent');
+            const addHLineBtn = document.getElementById('addHLineBtn');
+            const addImageBtn = document.getElementById('addImageBtn');
+            const imageInput = document.getElementById('imageInput');
+            const editorOpacity = document.getElementById('editorOpacity');
+            const opacityLabel = document.getElementById('opacityLabel');
+
             const preScrubToggle = document.getElementById('preScrubToggle');
             const applyAllPagesToggle = document.getElementById('applyAllPagesToggle');
+            const customFilename = document.getElementById('customFilename');
             const exportBtn = document.getElementById('exportBtn');
             const exportBtnText = document.getElementById('exportBtnText');
             const exportBtnIcon = document.getElementById('exportBtnIcon');
@@ -262,23 +361,38 @@
             let totalPages = 0;
             let renderTask = null;
             let isRendering = false;
+            let activeTextBox = null;
             
-            const VISUAL_SCALE = 1.5; // Scale factor for canvas rendering to ensure good resolution
+            const VISUAL_SCALE = 1.5;
 
-            // Store user text boxes per page: pageAnnotations[pageNum] = [ {x, y, width, height, text, fontSize} ]
+            // pageAnnotations[pageNum] = [ {id, x, y, width, height, text, fontSize, fontStyle, textColor, bgColor, isTransparentBg, isLine, isImage, imgSrc, opacity} ]
             let pageAnnotations = {};
 
-            // --- Error Handling ---
+            const hexToRgbStruct = (hex) => {
+                let h = hex.replace('#', '');
+                if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+                return {
+                    r: parseInt(h.substring(0,2), 16),
+                    g: parseInt(h.substring(2,4), 16),
+                    b: parseInt(h.substring(4,6), 16)
+                };
+            };
+            const rgbToHex = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+            
+            const parseRgbString = (rgbStr) => {
+                if(!rgbStr || rgbStr === 'transparent' || rgbStr === 'rgba(0, 0, 0, 0)') return {r:255, g:255, b:255, transparent:true};
+                const match = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+                if(match) return { r: parseInt(match[1]), g: parseInt(match[2]), b: parseInt(match[3]), transparent:false };
+                return {r:255, g:255, b:255, transparent:false};
+            };
+
             const showError = (msg) => {
                 errorBox.innerHTML = `<strong>Error:</strong> ${msg}`;
                 errorBox.classList.remove('hidden');
                 console.error("PDF Ninja Error:", msg);
             };
-            const hideError = () => {
-                errorBox.classList.add('hidden');
-            };
+            const hideError = () => { errorBox.classList.add('hidden'); };
 
-            // --- File Loading ---
             const handleFileSelect = async (file) => {
                 hideError();
                 if (!file || file.type !== 'application/pdf') {
@@ -289,7 +403,6 @@
                 currentFile = file;
                 
                 try {
-                    // Hide intro, show editor
                     dropzoneContainer.classList.add('hidden');
                     introHeader.classList.add('hidden');
                     editorPanel.classList.remove('hidden');
@@ -298,21 +411,18 @@
                     exportBtnText.textContent = 'Loading...';
                     exportBtn.disabled = true;
 
-                    // Read file
                     fileArrayBuffer = await file.arrayBuffer();
                     
-                    // Load into PDF.js
                     const loadingTask = pdfjsLib.getDocument({ data: fileArrayBuffer });
                     pdfjsDoc = await loadingTask.promise;
                     totalPages = pdfjsDoc.numPages;
                     pageNum = 1;
                     
-                    // Initialize empty annotations for all pages
                     for(let i=1; i<=totalPages; i++) {
                         pageAnnotations[i] = [];
                     }
 
-                    exportBtnText.textContent = 'Save & Export PDF';
+                    exportBtnText.textContent = 'Save & Export';
                     exportBtn.disabled = false;
 
                     await renderPage(pageNum);
@@ -324,38 +434,28 @@
                 }
             };
 
-            // --- PDF.js Rendering ---
             const renderPage = async (num) => {
                 if (isRendering) return;
                 isRendering = true;
-                
                 pageWrapper.style.opacity = '0.5';
 
                 try {
                     const page = await pdfjsDoc.getPage(num);
                     const viewport = page.getViewport({ scale: VISUAL_SCALE });
 
-                    // Prepare canvas using PDF page dimensions
                     const ctx = pdfCanvas.getContext('2d');
                     pdfCanvas.height = viewport.height;
                     pdfCanvas.width = viewport.width;
 
-                    // Size the interactive overlay identically
                     overlayLayer.style.width = viewport.width + 'px';
                     overlayLayer.style.height = viewport.height + 'px';
 
-                    // Render PDF page into canvas context
-                    const renderContext = {
-                        canvasContext: ctx,
-                        viewport: viewport
-                    };
+                    const renderContext = { canvasContext: ctx, viewport: viewport };
                     renderTask = page.render(renderContext);
                     await renderTask.promise;
                     
-                    // Restore previously saved annotations for this page
                     restoreAnnotationsToDOM(num);
 
-                    // Update UI
                     pageIndicator.textContent = `Page ${num} / ${totalPages}`;
                     prevPageBtn.disabled = num <= 1;
                     nextPageBtn.disabled = num >= totalPages;
@@ -369,14 +469,12 @@
             };
 
             const queueRenderPage = (num) => {
-                if (renderTask) {
-                    renderTask.cancel();
-                }
+                if (renderTask) renderTask.cancel();
                 renderPage(num);
             };
 
             const changePage = (offset) => {
-                // Save current DOM state before leaving page
+                setActiveBox(null);
                 saveAnnotationsFromDOM(pageNum);
                 
                 const newPage = pageNum + offset;
@@ -389,65 +487,208 @@
             prevPageBtn.addEventListener('click', () => changePage(-1));
             nextPageBtn.addEventListener('click', () => changePage(1));
 
-            // --- Interactive Overlay Logic ---
+            // --- Toolbar Logic ---
+            const setActiveBox = (box) => {
+                if(activeTextBox) activeTextBox.classList.remove('active-box');
+                activeTextBox = box;
+                if(box) {
+                    box.classList.add('active-box');
+                    
+                    if (!box.dataset.isImage && !box.dataset.isLine) {
+                        editorFontSize.value = parseInt(box.style.fontSize) || 16;
+                        let fw = box.style.fontWeight;
+                        let fs = box.style.fontStyle;
+                        if(fw === 'bold' && fs === 'italic') editorFontStyle.value = 'bold-italic';
+                        else if(fw === 'bold') editorFontStyle.value = 'bold';
+                        else if(fs === 'italic') editorFontStyle.value = 'italic';
+                        else editorFontStyle.value = 'normal';
+
+                        let tColor = parseRgbString(box.style.color);
+                        editorTextColor.value = rgbToHex(tColor.r, tColor.g, tColor.b);
+                    }
+
+                    if (!box.dataset.isImage) {
+                        let bColor = parseRgbString(box.style.backgroundColor);
+                        if (box.dataset.transparent === 'true' || box.style.backgroundColor === 'transparent') {
+                            editorBgTransparent.checked = true;
+                        } else {
+                            editorBgTransparent.checked = false;
+                            editorBgColor.value = rgbToHex(bColor.r, bColor.g, bColor.b);
+                        }
+                    }
+
+                    let op = parseFloat(box.style.opacity || 1) * 100;
+                    editorOpacity.value = op;
+                    opacityLabel.textContent = Math.round(op) + '%';
+                }
+            };
+
+            window.addEventListener('mousedown', (e) => {
+                if(e.target.closest('.text-mask-box') || e.target.closest('#editorPanel header') || e.target.closest('.bg-deepBlue')) return;
+                setActiveBox(null);
+            });
+
+            const updateActiveBoxProperty = (prop, value) => {
+                if(!activeTextBox) return;
+                const isImage = activeTextBox.dataset.isImage === 'true';
+                
+                if(prop === 'fontSize' && !isImage) {
+                    activeTextBox.style.fontSize = value + 'px';
+                } else if(prop === 'fontStyle' && !isImage) {
+                    if(value === 'normal') { activeTextBox.style.fontWeight = 'normal'; activeTextBox.style.fontStyle = 'normal'; }
+                    if(value === 'bold') { activeTextBox.style.fontWeight = 'bold'; activeTextBox.style.fontStyle = 'normal'; }
+                    if(value === 'italic') { activeTextBox.style.fontWeight = 'normal'; activeTextBox.style.fontStyle = 'italic'; }
+                    if(value === 'bold-italic') { activeTextBox.style.fontWeight = 'bold'; activeTextBox.style.fontStyle = 'italic'; }
+                } else if(prop === 'textColor' && !isImage) {
+                    activeTextBox.style.color = value;
+                } else if(prop === 'bgColor' && !isImage) {
+                    if(editorBgTransparent.checked) {
+                        activeTextBox.style.backgroundColor = 'transparent';
+                        activeTextBox.dataset.transparent = 'true';
+                    } else {
+                        activeTextBox.style.backgroundColor = value;
+                        activeTextBox.dataset.transparent = 'false';
+                    }
+                } else if(prop === 'opacity') {
+                    activeTextBox.style.opacity = value / 100;
+                }
+            };
+
+            editorFontSize.addEventListener('change', (e) => updateActiveBoxProperty('fontSize', e.target.value));
+            editorFontStyle.addEventListener('change', (e) => updateActiveBoxProperty('fontStyle', e.target.value));
+            editorTextColor.addEventListener('input', (e) => updateActiveBoxProperty('textColor', e.target.value));
+            editorBgColor.addEventListener('input', (e) => {
+                editorBgTransparent.checked = false; 
+                updateActiveBoxProperty('bgColor', e.target.value);
+            });
+            editorBgTransparent.addEventListener('change', (e) => {
+                updateActiveBoxProperty('bgColor', editorBgColor.value);
+            });
+            editorOpacity.addEventListener('input', (e) => {
+                opacityLabel.textContent = e.target.value + '%';
+                updateActiveBoxProperty('opacity', e.target.value);
+            });
+
+            const generateId = () => Math.random().toString(36).substr(2, 9);
+
             const saveAnnotationsFromDOM = (pNum) => {
                 const boxes = overlayLayer.querySelectorAll('.text-mask-box');
                 const arr = [];
                 boxes.forEach(box => {
+                    const isLine = box.classList.contains('horizontal-line');
+                    const isImage = box.dataset.isImage === 'true';
+                    
+                    let fontStyle = 'normal';
+                    if (!isImage) {
+                        let fw = box.style.fontWeight;
+                        let fs = box.style.fontStyle;
+                        if(fw === 'bold' && fs === 'italic') fontStyle = 'bold-italic';
+                        else if(fw === 'bold') fontStyle = 'bold';
+                        else if(fs === 'italic') fontStyle = 'italic';
+                    }
+
+                    const bgRgb = parseRgbString(box.style.backgroundColor);
+                    const txtRgb = parseRgbString(box.style.color);
+                    const isTrans = box.dataset.transparent === 'true' || box.style.backgroundColor === 'transparent';
+                    const opacity = parseFloat(box.style.opacity || 1);
+
                     arr.push({
+                        id: box.id || generateId(),
                         x: parseFloat(box.style.left),
                         y: parseFloat(box.style.top),
-                        width: box.offsetWidth, // Get actual rendered dimensions
+                        width: box.offsetWidth,
                         height: box.offsetHeight,
-                        text: box.innerText,
-                        fontSize: parseInt(box.style.fontSize)
+                        text: isImage ? '' : box.innerText,
+                        fontSize: parseInt(box.style.fontSize) || 16,
+                        fontStyle: fontStyle,
+                        textColor: rgbToHex(txtRgb.r, txtRgb.g, txtRgb.b),
+                        bgColor: rgbToHex(bgRgb.r, bgRgb.g, bgRgb.b),
+                        isTransparentBg: isTrans,
+                        isLine: isLine,
+                        isImage: isImage,
+                        imgSrc: isImage ? box.dataset.imgSrc : null,
+                        opacity: opacity
                     });
                 });
                 pageAnnotations[pNum] = arr;
             };
 
             const restoreAnnotationsToDOM = (pNum) => {
-                overlayLayer.innerHTML = ''; // clear current
+                overlayLayer.innerHTML = ''; 
                 const arr = pageAnnotations[pNum] || [];
                 arr.forEach(ann => {
-                    createTextBoxInDOM(ann.x, ann.y, ann.text, ann.width, ann.height, ann.fontSize);
+                    createBoxElement(ann.x, ann.y, ann);
                 });
             };
 
-            const createTextBoxInDOM = (x, y, text = '', w = null, h = null, fSize = null) => {
+            const createBoxElement = (x, y, data = null) => {
                 const box = document.createElement('div');
                 box.className = "text-mask-box";
-                box.contentEditable = true;
-                box.innerText = text;
+                box.id = data?.id || generateId();
                 
+                const isLine = data?.isLine || false;
+                const isImage = data?.isImage || false;
+                
+                box.dataset.isImage = isImage ? 'true' : 'false';
+                
+                if(isLine) {
+                    box.classList.add('horizontal-line');
+                } else if(isImage) {
+                    box.classList.add('image-watermark');
+                    box.dataset.imgSrc = data.imgSrc;
+                    const imgEl = document.createElement('img');
+                    imgEl.src = data.imgSrc;
+                    imgEl.style.width = '100%';
+                    imgEl.style.height = '100%';
+                    imgEl.style.objectFit = 'fill';
+                    imgEl.style.pointerEvents = 'none';
+                    box.appendChild(imgEl);
+                } else {
+                    box.contentEditable = true;
+                    box.innerText = data?.text || '';
+                }
+
                 box.style.left = x + 'px';
                 box.style.top = y + 'px';
                 
-                const fontSizeToUse = fSize || parseInt(editorFontSize.value);
-                box.style.fontSize = fontSizeToUse + 'px';
+                if(!isImage) {
+                    box.style.fontSize = (data?.fontSize || parseInt(editorFontSize.value)) + 'px';
+                    const styleVal = data?.fontStyle || editorFontStyle.value;
+                    if(styleVal === 'bold') box.style.fontWeight = 'bold';
+                    else if(styleVal === 'italic') box.style.fontStyle = 'italic';
+                    else if(styleVal === 'bold-italic') { box.style.fontWeight = 'bold'; box.style.fontStyle = 'italic'; }
 
-                if (w) box.style.width = w + 'px';
-                if (h) box.style.height = h + 'px';
+                    box.style.color = data?.textColor || editorTextColor.value;
+                    const isTrans = data ? data.isTransparentBg : editorBgTransparent.checked;
+                    box.dataset.transparent = isTrans ? 'true' : 'false';
+                    box.style.backgroundColor = isTrans ? 'transparent' : (data?.bgColor || editorBgColor.value);
+                }
 
-                // Add delete cross handler
+                box.style.opacity = data?.opacity !== undefined ? data.opacity : (parseInt(editorOpacity.value) / 100);
+
+                if (data?.width) box.style.width = data.width + 'px';
+                if (data?.height) box.style.height = data.height + 'px';
+                
+                if (isLine && !data) {
+                    box.style.width = '150px';
+                    box.style.height = '4px';
+                }
+
                 box.addEventListener('click', (e) => {
-                    // Hack to detect click on pseudo element "before" (top right)
                     if (e.offsetX > box.offsetWidth - 15 && e.offsetY < 15) {
                         box.remove();
+                        setActiveBox(null);
                     }
                     e.stopPropagation();
                 });
 
-                // Drag Logic
                 let isDragging = false;
                 let startX, startY, initialLeft, initialTop;
 
                 box.addEventListener('mousedown', (e) => {
-                    // Ignore drag if clicking bottom right corner (CSS resize handle)
+                    setActiveBox(box);
                     if (e.offsetX > box.offsetWidth - 15 && e.offsetY > box.offsetHeight - 15) return;
-                    
-                    // Don't drag if text is actively being selected
-                    if (document.activeElement === box) return;
+                    if (document.activeElement === box && !isLine && !isImage) return;
 
                     isDragging = true;
                     startX = e.clientX;
@@ -469,30 +710,83 @@
                     isDragging = false;
                 });
 
-                // Delete on Escape
                 box.addEventListener('keydown', (e) => {
                     if (e.key === 'Escape') {
                         box.blur();
-                        if (box.innerText.trim() === '') {
-                            box.remove();
-                        }
+                        setActiveBox(null);
+                        if (box.innerText.trim() === '' && !isLine && !isImage) box.remove();
                     }
                 });
 
                 overlayLayer.appendChild(box);
+                setActiveBox(box);
                 
-                // Focus newly created box if empty
-                if (text === '') {
-                    box.focus();
-                }
+                if (!data && !isLine && !isImage) box.focus();
+                return box;
             };
 
             overlayLayer.addEventListener('click', (e) => {
                 if (e.target !== overlayLayer) return;
-                createTextBoxInDOM(e.offsetX, e.offsetY);
+                createBoxElement(e.offsetX, e.offsetY);
             });
 
-            // --- Drag and Drop Init ---
+            addHLineBtn.addEventListener('click', () => {
+                const viewportCenter = pdfCanvas.offsetHeight / 2;
+                createBoxElement(100, viewportCenter, { isLine: true });
+            });
+
+            addImageBtn.addEventListener('click', () => {
+                imageInput.click();
+            });
+
+            const centerObjBtn = document.getElementById('centerObjBtn');
+            centerObjBtn.addEventListener('click', () => {
+                if(!activeTextBox) return;
+                const cw = pdfCanvas.offsetWidth;
+                const ch = pdfCanvas.offsetHeight;
+                const ow = activeTextBox.offsetWidth;
+                const oh = activeTextBox.offsetHeight;
+                activeTextBox.style.left = (cw / 2 - ow / 2) + 'px';
+                activeTextBox.style.top = (ch / 2 - oh / 2) + 'px';
+            });
+
+            imageInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if(!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const imgSrc = event.target.result;
+                    // Pre-load image to get natural aspect ratio
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.naturalWidth;
+                        let h = img.naturalHeight;
+                        
+                        // Scale down if too large
+                        const maxW = 300;
+                        if(w > maxW) {
+                            h = (maxW / w) * h;
+                            w = maxW;
+                        }
+
+                        const viewportCenterY = (pdfCanvas.offsetHeight / 2) - (h / 2);
+                        const viewportCenterX = (pdfCanvas.offsetWidth / 2) - (w / 2);
+                        
+                        createBoxElement(viewportCenterX, viewportCenterY, {
+                            isImage: true,
+                            imgSrc: imgSrc,
+                            width: w,
+                            height: h,
+                            opacity: parseInt(editorOpacity.value) / 100
+                        });
+                    };
+                    img.src = imgSrc;
+                };
+                reader.readAsDataURL(file);
+                imageInput.value = ''; // reset
+            });
+
+            // Drag Drop
             fileInput.addEventListener('change', function() {
                 if (this.files.length > 0) handleFileSelect(this.files[0]);
             });
@@ -504,9 +798,19 @@
                 if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
             });
 
-            // --- Final PDF Compilation Engine ---
+            // Final PDF Compilation
+            const base64ToUint8Array = (base64) => {
+                const binary_string = window.atob(base64.split(',')[1]);
+                const len = binary_string.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binary_string.charCodeAt(i);
+                }
+                return bytes;
+            };
+
             exportBtn.addEventListener('click', async () => {
-                // Ensure current page annotations are saved
+                setActiveBox(null);
                 saveAnnotationsFromDOM(pageNum);
 
                 hideError();
@@ -517,15 +821,12 @@
 
                 try {
                     const { PDFDocument, PDFName, StandardFonts, rgb } = PDFLib;
-                    // Load the original raw buffer from the file blob again to avoid detached ArrayBuffer issue
                     const freshArrayBuffer = await currentFile.arrayBuffer();
                     const pdfDoc = await PDFDocument.load(freshArrayBuffer);
                     const pages = pdfDoc.getPages();
 
-                    // Step 1: Ninja Scrubbing (If enabled)
                     if (preScrubToggle.checked) {
                         const artifactSignatures = {};
-                        // Pass 1
                         for (let i = 0; i < pages.length; i++) {
                             const pageNode = pages[i].node;
                             if (pageNode.has(PDFName.of('Resources'))) {
@@ -533,8 +834,7 @@
                                 if (res && res.has && res.has(PDFName.of('XObject'))) {
                                     let xObjects = pdfDoc.context.lookup(res.get(PDFName.of('XObject')));
                                     if (xObjects && typeof xObjects.keys === 'function') {
-                                        const keys = xObjects.keys();
-                                        for (const key of keys) {
+                                        for (const key of xObjects.keys()) {
                                             let dictObj = pdfDoc.context.lookup(xObjects.get(key));
                                             if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
                                             if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
@@ -567,7 +867,6 @@
                             }
                         }
 
-                        // Pass 2 Removal
                         for (let i = 0; i < pages.length; i++) {
                             const pageNode = pages[i].node;
                             if (pageNode.has(PDFName.of('Resources'))) {
@@ -601,10 +900,11 @@
                         }
                     }
 
-                    // Step 2: Overlay Visual Annotations
-                    const helveticaFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                    const fHelvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                    const fHelveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                    const fHelveticaItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+                    const fHelveticaBoldItalic = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
 
-                    // Aggregate annotations if "Apply to All Pages" is checked
                     let globalAnnotations = [];
                     if (applyAllPagesToggle.checked) {
                         for (let p = 1; p <= pages.length; p++) {
@@ -613,81 +913,115 @@
                         }
                     }
 
+                    // Cache for embedded images to prevent bloat
+                    const embeddedImagesCache = {};
+
                     for (let i = 0; i < pages.length; i++) {
-                        const pageNumIndex = i + 1; // 1-indexed for our state
-                        
-                        // Decide whether to use page-specific annotations or the global aggregated list
+                        const pageNumIndex = i + 1;
                         const annotations = applyAllPagesToggle.checked ? globalAnnotations : (pageAnnotations[pageNumIndex] || []);
                         
                         if (!annotations || annotations.length === 0) continue;
 
                         const page = pages[i];
                         const { height: pdfNativeHeight } = page.getSize();
-                        
-                        // Convert canvas scale back to PDF scale
                         const SCALE = VISUAL_SCALE;
 
-                        annotations.forEach(ann => {
-                            // Unscale dimensions
+                        for (const ann of annotations) {
                             const pdfW = ann.width / SCALE;
                             const pdfH = ann.height / SCALE;
-                            const pdfFontSize = ann.fontSize / SCALE;
-                            
-                            // Convert Top-Left coords (Canvas) to Bottom-Left coords (pdf-lib native)
                             const pdfX = ann.x / SCALE;
                             const pdfY = pdfNativeHeight - (ann.y / SCALE) - pdfH;
+                            const currentOpacity = ann.opacity !== undefined ? ann.opacity : 1;
 
-                            // 1. Draw solid white masking rectangle
-                            page.drawRectangle({
-                                x: pdfX,
-                                y: pdfY,
-                                width: pdfW,
-                                height: pdfH,
-                                color: rgb(1, 1, 1), // Pure White
-                            });
+                            if (ann.isImage) {
+                                // Render Image
+                                let pdfImage = embeddedImagesCache[ann.imgSrc];
+                                if (!pdfImage) {
+                                    const imgBytes = base64ToUint8Array(ann.imgSrc);
+                                    if (ann.imgSrc.startsWith('data:image/png')) {
+                                        pdfImage = await pdfDoc.embedPng(imgBytes);
+                                    } else {
+                                        pdfImage = await pdfDoc.embedJpg(imgBytes);
+                                    }
+                                    embeddedImagesCache[ann.imgSrc] = pdfImage;
+                                }
 
-                            // 2. Draw user text
-                            if (ann.text.trim() !== '') {
-                                // Simple line break handling
-                                const lines = ann.text.split('\n');
-                                const lineHeight = pdfFontSize * 1.2;
-                                
-                                for (let l = 0; l < lines.length; l++) {
-                                    page.drawText(lines[l], {
-                                        x: pdfX + 4, // 4pt visual padding
-                                        y: pdfY + pdfH - pdfFontSize - 2 - (l * lineHeight),
-                                        size: pdfFontSize,
-                                        font: helveticaFont,
-                                        color: rgb(0, 0, 0), // Black text
+                                page.drawImage(pdfImage, {
+                                    x: pdfX,
+                                    y: pdfY,
+                                    width: pdfW,
+                                    height: pdfH,
+                                    opacity: currentOpacity
+                                });
+
+                            } else {
+                                // Render Background
+                                if (!ann.isTransparentBg) {
+                                    const bgC = hexToRgbStruct(ann.bgColor);
+                                    page.drawRectangle({
+                                        x: pdfX,
+                                        y: pdfY,
+                                        width: pdfW,
+                                        height: pdfH,
+                                        color: rgb(bgC.r / 255, bgC.g / 255, bgC.b / 255),
+                                        opacity: currentOpacity
                                     });
                                 }
+
+                                // Render Text
+                                if (!ann.isLine && ann.text.trim() !== '') {
+                                    const txtC = hexToRgbStruct(ann.textColor);
+                                    const pdfFontSize = ann.fontSize / SCALE;
+                                    
+                                    let activeFont = fHelvetica;
+                                    if(ann.fontStyle === 'bold') activeFont = fHelveticaBold;
+                                    else if(ann.fontStyle === 'italic') activeFont = fHelveticaItalic;
+                                    else if(ann.fontStyle === 'bold-italic') activeFont = fHelveticaBoldItalic;
+
+                                    const lines = ann.text.split('\n');
+                                    const lineHeight = pdfFontSize * 1.2;
+                                    
+                                    for (let l = 0; l < lines.length; l++) {
+                                        page.drawText(lines[l], {
+                                            x: pdfX + (4/SCALE), 
+                                            y: pdfY + pdfH - pdfFontSize - (2/SCALE) - (l * lineHeight),
+                                            size: pdfFontSize,
+                                            font: activeFont,
+                                            color: rgb(txtC.r / 255, txtC.g / 255, txtC.b / 255),
+                                            opacity: currentOpacity
+                                        });
+                                    }
+                                }
                             }
-                        });
+                        }
                     }
 
-                    // Step 3: Serialize & Download
                     const modifiedPdfBytes = await pdfDoc.save();
                     const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
                     const url = URL.createObjectURL(blob);
                     
                     const downloadLink = document.createElement('a');
                     downloadLink.href = url;
-                    downloadLink.download = `PDF_Ninja_Edited_${currentFile.name}`;
+                    
+                    let finalName = customFilename.value.trim();
+                    if (!finalName) finalName = `PDF_Ninja_Edited_${currentFile.name}`;
+                    if (!finalName.toLowerCase().endsWith('.pdf')) finalName += '.pdf';
+                    
+                    downloadLink.download = finalName;
                     document.body.appendChild(downloadLink);
                     downloadLink.click();
                     document.body.removeChild(downloadLink);
                     
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-                    // Reset Editor UI if needed, or keep for further edits
                     exportBtnText.textContent = 'Saved Successfully!';
                     setTimeout(() => {
-                        exportBtnText.textContent = 'Save & Export PDF';
+                        exportBtnText.textContent = 'Save & Export';
                     }, 3000);
 
                 } catch (error) {
                     showError(`Failed to compile PDF: ${error.message}`);
-                    exportBtnText.textContent = 'Save & Export PDF';
+                    exportBtnText.textContent = 'Save & Export';
                 } finally {
                     exportBtn.disabled = false;
                     exportBtnIcon.style.display = 'block';
