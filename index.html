@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Ninja | AZ Documents</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B132B',
+                        elevatedBlue: '#111C40',
+                        vividYellow: '#FFD700',
+                        mutedGray: '#9CA3AF',
+                        crispWhite: '#FFFFFF'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            background-color: #0B132B;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .dropzone-transition {
+            transition: all 0.3s ease;
+        }
+
+        .loader {
+            border: 4px solid rgba(255, 215, 0, 0.3);
+            border-top: 4px solid #FFD700;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-vividYellow selection:text-deepBlue">
+
+    <!-- Header -->
+    <header class="w-full bg-elevatedBlue border-b border-gray-800 py-4 px-6 md:px-12 flex justify-between items-center shadow-lg">
+        <div class="flex items-center gap-3">
+            <svg class="w-8 h-8 text-vividYellow" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+            <h1 class="text-xl font-bold tracking-tight text-crispWhite">PDF<span class="text-vividYellow">Ninja</span></h1>
+        </div>
+        <div class="hidden sm:flex items-center gap-2 bg-deepBlue px-3 py-1.5 rounded-full border border-vividYellow/30">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-vividYellow opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-vividYellow"></span>
+            </span>
+            <span class="text-xs font-semibold text-vividYellow uppercase tracking-wider">Unlimited Processing</span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-4xl mx-auto">
+        
+        <div class="text-center mb-10">
+            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Clean Your PDFs <br/> <span class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Instantly.</span></h2>
+            <p class="text-mutedGray text-base md:text-lg max-w-2xl mx-auto">
+                100% Client-side processing. Zero server uploads. Absolute privacy. <br class="hidden sm:block"/> Drop your PDF to strip background artifacts and watermarks.
+            </p>
+        </div>
+
+        <!-- Dropzone Card -->
+        <div class="w-full bg-elevatedBlue rounded-2xl shadow-2xl p-6 md:p-10 border border-gray-800">
+            
+            <div id="dropzone" class="dropzone-transition relative w-full h-64 border-2 border-dashed border-gray-600 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-vividYellow bg-deepBlue hover:bg-opacity-80 group">
+                <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="application/pdf">
+                
+                <div class="flex flex-col items-center justify-center pointer-events-none" id="dropzoneContent">
+                    <svg class="w-16 h-16 text-mutedGray group-hover:text-vividYellow transition-colors duration-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                    </svg>
+                    <p class="text-lg font-medium text-crispWhite mb-1 group-hover:text-vividYellow transition-colors duration-300">Drag & Drop your PDF here</p>
+                    <p class="text-sm text-mutedGray">or click to browse from your device</p>
+                </div>
+
+                <div class="hidden flex-col items-center justify-center pointer-events-none" id="fileSelectedContent">
+                    <svg class="w-16 h-16 text-vividYellow mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <p class="text-lg font-bold text-vividYellow mb-1 truncate max-w-[250px] md:max-w-sm" id="selectedFileName">filename.pdf</p>
+                    <p class="text-sm text-mutedGray" id="selectedFileSize">0 MB</p>
+                </div>
+            </div>
+
+            <!-- Smart Heuristics Toggle -->
+            <div class="mt-6 flex items-center justify-between bg-deepBlue p-4 rounded-lg border border-gray-700 hover:border-gray-500 transition-colors">
+                <div>
+                    <h3 class="text-sm font-semibold text-crispWhite">Smart Heuristics</h3>
+                    <p class="text-xs text-mutedGray">Preserves valid images. Only removes recurring watermarks.</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="smartModeToggle" class="sr-only peer" checked>
+                    <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-vividYellow"></div>
+                </label>
+            </div>
+
+            <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-sm text-mutedGray flex-1" id="statusMessage">
+                    Waiting for file input...
+                </div>
+                <button id="processBtn" disabled class="w-full sm:w-auto px-8 py-3.5 bg-gray-700 text-gray-400 font-bold rounded-lg transition-all duration-300 flex items-center justify-center gap-2 cursor-not-allowed">
+                    <span id="btnText">Clean Document</span>
+                    <svg class="w-5 h-5" id="btnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display: none;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <div class="loader hidden" id="btnLoader"></div>
+                </button>
+            </div>
+            
+            <div id="errorBox" class="hidden mt-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-sm">
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full border-t border-gray-800 bg-deepBlue py-6 text-center mt-auto">
+        <p class="text-mutedGray text-sm">
+            Built for AZ Documents. Powered by <span class="text-crispWhite font-medium">pdf-lib</span>.
+        </p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const dropzone = document.getElementById('dropzone');
+            const fileInput = document.getElementById('fileInput');
+            const dropzoneContent = document.getElementById('dropzoneContent');
+            const fileSelectedContent = document.getElementById('fileSelectedContent');
+            const selectedFileName = document.getElementById('selectedFileName');
+            const selectedFileSize = document.getElementById('selectedFileSize');
+            const processBtn = document.getElementById('processBtn');
+            const btnText = document.getElementById('btnText');
+            const btnIcon = document.getElementById('btnIcon');
+            const btnLoader = document.getElementById('btnLoader');
+            const statusMessage = document.getElementById('statusMessage');
+            const errorBox = document.getElementById('errorBox');
+            const smartModeToggle = document.getElementById('smartModeToggle');
+
+            let currentFile = null;
+
+            // --- UI Handlers ---
+
+            const showError = (msg) => {
+                errorBox.innerHTML = `<strong>Error:</strong> ${msg}`;
+                errorBox.classList.remove('hidden');
+                console.error("PDF Ninja Error:", msg);
+            };
+
+            const hideError = () => {
+                errorBox.classList.add('hidden');
+                errorBox.innerHTML = '';
+            };
+
+            const updateStatus = (msg, isSuccess = false) => {
+                statusMessage.innerHTML = msg;
+                if(isSuccess) {
+                    statusMessage.classList.remove('text-mutedGray');
+                    statusMessage.classList.add('text-vividYellow');
+                } else {
+                    statusMessage.classList.add('text-mutedGray');
+                    statusMessage.classList.remove('text-vividYellow');
+                }
+                console.log(`Status: ${msg}`);
+            };
+
+            const formatBytes = (bytes, decimals = 2) => {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const dm = decimals < 0 ? 0 : decimals;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+            };
+
+            const handleFileSelect = (file) => {
+                hideError();
+                if (!file) return;
+                
+                if (file.type !== 'application/pdf') {
+                    showError('Invalid file type. Strictly accepts application/pdf.');
+                    resetFileState();
+                    return;
+                }
+
+                currentFile = file;
+                
+                dropzoneContent.classList.add('hidden');
+                fileSelectedContent.classList.remove('hidden');
+                fileSelectedContent.classList.add('flex');
+                
+                selectedFileName.textContent = file.name;
+                selectedFileSize.textContent = formatBytes(file.size);
+
+                processBtn.disabled = false;
+                processBtn.classList.remove('bg-gray-700', 'text-gray-400', 'cursor-not-allowed');
+                processBtn.classList.add('bg-vividYellow', 'text-deepBlue', 'hover:bg-yellow-400', 'hover:shadow-[0_0_15px_rgba(255,215,0,0.4)]');
+                btnIcon.style.display = 'block';
+                
+                updateStatus('File loaded into memory. Ready to process.');
+            };
+
+            const resetFileState = () => {
+                currentFile = null;
+                fileInput.value = '';
+                
+                dropzoneContent.classList.remove('hidden');
+                fileSelectedContent.classList.add('hidden');
+                fileSelectedContent.classList.remove('flex');
+                
+                processBtn.disabled = true;
+                processBtn.classList.add('bg-gray-700', 'text-gray-400', 'cursor-not-allowed');
+                processBtn.classList.remove('bg-vividYellow', 'text-deepBlue', 'hover:bg-yellow-400', 'hover:shadow-[0_0_15px_rgba(255,215,0,0.4)]');
+                btnIcon.style.display = 'none';
+                
+                updateStatus('Waiting for file input...');
+            };
+
+            const setProcessingState = (isProcessing) => {
+                if (isProcessing) {
+                    processBtn.disabled = true;
+                    processBtn.classList.add('opacity-80', 'cursor-wait');
+                    btnText.textContent = 'Processing...';
+                    btnIcon.style.display = 'none';
+                    btnLoader.classList.remove('hidden');
+                    dropzone.classList.add('pointer-events-none', 'opacity-50');
+                } else {
+                    processBtn.disabled = false;
+                    processBtn.classList.remove('opacity-80', 'cursor-wait');
+                    btnText.textContent = 'Clean Document';
+                    btnIcon.style.display = 'block';
+                    btnLoader.classList.add('hidden');
+                    dropzone.classList.remove('pointer-events-none', 'opacity-50');
+                }
+            };
+
+            // --- Drag & Drop Events ---
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.add('border-vividYellow', 'bg-opacity-80');
+                    dropzone.classList.remove('border-gray-600');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.remove('border-vividYellow', 'bg-opacity-80');
+                    dropzone.classList.add('border-gray-600');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', function() {
+                if (this.files.length > 0) {
+                    handleFileSelect(this.files[0]);
+                }
+            });
+
+            // --- PDF Processing Engine ---
+            
+            processBtn.addEventListener('click', async () => {
+                if (!currentFile) return;
+
+                hideError();
+                setProcessingState(true);
+                updateStatus('Reading file array buffer...', false);
+
+                try {
+                    // Step A: Read file into array buffer
+                    const arrayBuffer = await currentFile.arrayBuffer();
+                    
+                    updateStatus('Loading binary data stream...', false);
+                    
+                    // Step B: Load the binary data stream
+                    const { PDFDocument, PDFName } = PDFLib;
+                    const pdfDoc = await PDFDocument.load(arrayBuffer);
+                    
+                    updateStatus('Inspecting structural page nodes...', false);
+                    
+                    // Step C: Traverse pages
+                    const pages = pdfDoc.getPages();
+                    let objectsRemovedCount = 0;
+                    
+                    const isSmartMode = smartModeToggle.checked;
+                    const totalPages = pages.length;
+                    const watermarkSignatures = new Set();
+
+                    // --- First Pass: Identify Recurring Signatures (Smart Mode) ---
+                    if (isSmartMode) {
+                        updateStatus('Analyzing document for recurring watermarks...', false);
+                        const artifactSignatures = {};
+
+                        for (let i = 0; i < totalPages; i++) {
+                            const pageNode = pages[i].node;
+                            if (pageNode.has(PDFName.of('Resources'))) {
+                                let resources = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
+                                if (resources && resources.has && resources.has(PDFName.of('XObject'))) {
+                                    let xObjects = pdfDoc.context.lookup(resources.get(PDFName.of('XObject')));
+                                    if (xObjects && typeof xObjects.keys === 'function') {
+                                        const keys = xObjects.keys();
+                                        for (let j = 0; j < keys.length; j++) {
+                                            const key = keys[j];
+                                            let dictObj = pdfDoc.context.lookup(xObjects.get(key));
+                                            if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
+
+                                            if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
+                                                let subtype = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
+                                                let subtypeStr = subtype ? subtype.decodeText() : '';
+                                                
+                                                if (subtypeStr === 'Image' || subtypeStr === 'Form') {
+                                                    let signature = subtypeStr;
+                                                    if (subtypeStr === 'Image') {
+                                                        let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
+                                                        let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
+                                                        signature += `_${w}x${h}`;
+                                                    } else if (subtypeStr === 'Form') {
+                                                        let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
+                                                        signature += `_${bbox}`;
+                                                    }
+                                                    
+                                                    if (!artifactSignatures[signature]) artifactSignatures[signature] = new Set();
+                                                    artifactSignatures[signature].add(i);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Determine watermarks based on frequency heuristics
+                        for (const [sig, pageSet] of Object.entries(artifactSignatures)) {
+                            // If an image/form appears on more than 30% of pages, or on multiple pages in a small document
+                            if ((pageSet.size / totalPages > 0.3) || (totalPages > 1 && pageSet.size > 1 && totalPages <= 3)) {
+                                watermarkSignatures.add(sig);
+                                console.log(`Smart Heuristic: Flagged watermark signature ${sig} (found on ${pageSet.size} pages)`);
+                            }
+                        }
+                    }
+
+                    updateStatus(isSmartMode ? 'Selectively removing watermarks...' : 'Aggressively removing all backgrounds/images...', false);
+
+                    // --- Second Pass: Execution & Removal ---
+                    for (let i = 0; i < pages.length; i++) {
+                        const page = pages[i];
+                        const pageNode = page.node;
+                        
+                        // Step D: Target /Resources -> /XObject
+                        if (pageNode.has(PDFName.of('Resources'))) {
+                            let resources = pageNode.get(PDFName.of('Resources'));
+                            resources = pdfDoc.context.lookup(resources);
+                            
+                            if (resources && resources.has && resources.has(PDFName.of('XObject'))) {
+                                let xObjects = resources.get(PDFName.of('XObject'));
+                                xObjects = pdfDoc.context.lookup(xObjects);
+                                
+                                // Step E: Loop over XObject keys
+                                if (xObjects && typeof xObjects.keys === 'function') {
+                                    const keys = xObjects.keys();
+                                    for (let j = 0; j < keys.length; j++) {
+                                        const key = keys[j];
+                                        let xObjectDict = xObjects.get(key);
+                                        
+                                        // Resolve reference using context.lookup which safely handles both references and direct objects
+                                        let dictObj = pdfDoc.context.lookup(xObjectDict);
+                                        
+                                        // If the object is a PDFStream, its properties are encapsulated inside .dict
+                                        if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) {
+                                            dictObj = dictObj.dict;
+                                        }
+
+                                        if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
+                                            let subtype = dictObj.get(PDFName.of('Subtype'));
+                                            subtype = pdfDoc.context.lookup(subtype);
+                                            let subtypeStr = subtype ? subtype.decodeText() : '';
+                                            
+                                            // Check for /Image or /Form
+                                            if (subtypeStr === 'Image' || subtypeStr === 'Form') {
+                                                
+                                                let shouldRemove = false;
+                                                
+                                                if (isSmartMode) {
+                                                    let signature = subtypeStr;
+                                                    if (subtypeStr === 'Image') {
+                                                        let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
+                                                        let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
+                                                        signature += `_${w}x${h}`;
+                                                    } else if (subtypeStr === 'Form') {
+                                                        let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
+                                                        signature += `_${bbox}`;
+                                                    }
+                                                    
+                                                    // Only remove if it matched our recurring signature heuristic
+                                                    if (watermarkSignatures.has(signature)) {
+                                                        shouldRemove = true;
+                                                    }
+                                                } else {
+                                                    // Aggressive Mode: remove all
+                                                    shouldRemove = true;
+                                                }
+
+                                                if (shouldRemove) {
+                                                    console.log(`Removed XObject key: ${key.decodeText()} (Type: ${subtypeStr}) on page ${i+1}`);
+                                                    xObjects.delete(key);
+                                                    objectsRemovedCount++;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (objectsRemovedCount === 0) {
+                        showError(isSmartMode ? "Smart Heuristics Notice: No recurring watermarks found. Try disabling 'Smart Heuristics' if the watermark is still present." : "Flattened Layer Notice: No removable vector/image layers found. The file may contain flat, scanned image matrices instead of native vector layers.");
+                    } else {
+                        updateStatus(`Successfully removed ${objectsRemovedCount} background artifacts. Compiling binary...`, true);
+                    }
+
+                    // Step F: Serialize
+                    const modifiedPdfBytes = await pdfDoc.save();
+                    
+                    // Generate Blob URL
+                    const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+                    
+                    // Step G: Trigger Download
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = url;
+                    
+                    const originalName = currentFile.name;
+                    downloadLink.download = `PDF_Ninja_${originalName}`;
+                    
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+                    
+                    // Memory Recovery
+                    setTimeout(() => {
+                        URL.revokeObjectURL(url);
+                        console.log("Memory recovered: Object URL revoked.");
+                    }, 1000);
+
+                    updateStatus(`Download complete! Cleaned ${objectsRemovedCount} elements.`, true);
+
+                } catch (error) {
+                    showError(`File corruption or execution failure: ${error.message}`);
+                } finally {
+                    setProcessingState(false);
+                    // Reset to clean state after short delay
+                    setTimeout(() => {
+                        if(document.getElementById('statusMessage').textContent.includes('Download complete')) {
+                           resetFileState(); 
+                        }
+                    }, 4000);
+                }
+            });
+
+        });
+    </script>
+</body>
+</html>
