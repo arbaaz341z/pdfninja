@@ -6,6 +6,7 @@
     <title>PDF Ninja | Visual Editor</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
     <!-- PDF.js for rendering -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
@@ -864,6 +865,59 @@
                         for (const [sig, pageSet] of Object.entries(artifactSignatures)) {
                             if ((pageSet.size / pages.length > 0.3) || (pages.length > 1 && pageSet.size > 1 && pages.length <= 3)) {
                                 watermarkSignatures.add(sig);
+                            }
+                        }
+
+                        // Scrub hardcoded vector watermarks (like AJIET)
+                        for (let i = 0; i < pages.length; i++) {
+                            const page = pages[i];
+                            const contentStreamNode = page.node.get(PDFName.of('Contents'));
+                            if (!contentStreamNode) continue;
+                            
+                            const processStream = (streamRef) => {
+                                let streamObj = pdfDoc.context.lookup(streamRef);
+                                if (!streamObj || !streamObj.contents) return;
+                                
+                                let decompressed = null;
+                                try {
+                                    if (window.fflate) {
+                                        let unzipped = fflate.unzlibSync(streamObj.contents);
+                                        decompressed = fflate.strFromU8(unzipped);
+                                    }
+                                } catch (e) {
+                                    try {
+                                        decompressed = new TextDecoder().decode(streamObj.contents);
+                                    } catch (e2) {}
+                                }
+                                
+                                if (decompressed && decompressed.includes('0.753 g')) {
+                                    // Remove the vector drawing blocks (e.g. 0.753 g fill color)
+                                    let newStr = decompressed.replace(/0\.753 g[\s\S]*?(?=\bBT\b|\b\d+(?:\.\d+)? g\b|\b\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?:\.\d+)? rg\b)/g, '');
+                                    if (newStr !== decompressed) {
+                                        if (window.fflate) {
+                                            streamObj.contents = fflate.zlibSync(fflate.strToU8(newStr));
+                                            if (streamObj.dict) {
+                                                streamObj.dict.set(PDFName.of('Filter'), PDFName.of('FlateDecode'));
+                                            }
+                                        } else {
+                                            streamObj.contents = new TextEncoder().encode(newStr);
+                                            if (streamObj.dict) {
+                                                streamObj.dict.delete(PDFName.of('Filter'));
+                                            }
+                                        }
+                                    }
+                                }
+                            };
+                            
+                            let csObj = pdfDoc.context.lookup(contentStreamNode);
+                            if (csObj) {
+                                if (csObj.contents) {
+                                    processStream(contentStreamNode);
+                                } else if (csObj.array) {
+                                    for (let j = 0; j < csObj.array.length; j++) {
+                                        processStream(csObj.array[j]);
+                                    }
+                                }
                             }
                         }
 
