@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Ninja | Bulk Merger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B132B',
+                        elevatedBlue: '#111C40',
+                        vividYellow: '#FFD700',
+                        mutedGray: '#9CA3AF',
+                        crispWhite: '#FFFFFF'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            background-color: #0B132B;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .loader {
+            border: 3px solid rgba(11, 19, 43, 0.3);
+            border-top: 3px solid #0B132B;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            animation: spin 1s linear infinite;
+        }
+
+        .loader-yellow {
+            border: 3px solid rgba(255, 215, 0, 0.3);
+            border-top: 3px solid #FFD700;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+
+<body class="antialiased selection:bg-vividYellow selection:text-deepBlue">
+
+    <header class="w-full bg-elevatedBlue border-b border-gray-800 py-4 px-6 md:px-12 flex justify-between items-center shadow-lg z-10 sticky top-0">
+        <div class="flex items-center gap-3">
+            <svg class="w-8 h-8 text-vividYellow" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <h1 class="text-xl font-bold tracking-tight text-crispWhite">PDF<span class="text-vividYellow">Ninja</span> Bulk Merger</h1>
+        </div>
+        
+        <nav class="hidden md:flex items-center gap-6">
+            <a href="index.html" class="text-sm font-semibold text-mutedGray hover:text-vividYellow transition-colors">Visual Editor</a>
+            <a href="BulkMaskingNinja.html" class="text-sm font-semibold text-mutedGray hover:text-vividYellow transition-colors">Bulk Masking</a>
+            <a href="bulkmerge.html" class="text-sm font-bold text-vividYellow border-b-2 border-vividYellow pb-1 transition-colors">Bulk Merging</a>
+        </nav>
+
+        <div class="flex gap-4">
+            <div class="w-24 hidden lg:block"></div>
+        </div>
+    </header>
+
+    <main class="flex-grow p-6 w-full max-w-[1200px] mx-auto pb-24">
+        
+        <div class="mb-10 text-center">
+            <h2 class="text-3xl font-bold mb-3 text-crispWhite">Organize & Merge PDF Sets</h2>
+            <p class="text-mutedGray text-base max-w-2xl mx-auto">
+                Create distinct sets of PDFs, define custom output filenames, and process multiple merged documents simultaneously entirely in your browser.
+            </p>
+        </div>
+
+        <div id="setsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            <!-- Set Cards will be appended here -->
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
+            <button id="addSetBtn" class="px-6 py-3 bg-elevatedBlue border border-vividYellow text-vividYellow font-bold rounded-lg hover:bg-vividYellow hover:text-deepBlue transition-all duration-300 flex items-center gap-2 shadow-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Add New Set
+            </button>
+
+            <button id="mergeAllBtn" class="px-8 py-3 bg-vividYellow text-deepBlue font-bold rounded-lg hover:bg-yellow-400 hover:shadow-[0_0_15px_rgba(255,215,0,0.4)] transition-all duration-300 flex items-center gap-2 shadow-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4-4m0 0l-4-4m4 4V4"></path></svg>
+                <span id="mergeAllText">Merge All Sets</span>
+                <div class="loader loader-yellow hidden border-deepBlue" id="mergeAllLoader"></div>
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const setsContainer = document.getElementById('setsContainer');
+            const addSetBtn = document.getElementById('addSetBtn');
+            const mergeAllBtn = document.getElementById('mergeAllBtn');
+            const mergeAllText = document.getElementById('mergeAllText');
+            const mergeAllLoader = document.getElementById('mergeAllLoader');
+
+            let setCount = 0;
+            const setsData = {};
+
+            function createNewSet() {
+                setCount++;
+                const setId = `set-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+                const defaultName = `Set ${setCount}`;
+                setsData[setId] = { filename: defaultName, files: [] };
+                
+                const setCard = document.createElement('div');
+                setCard.className = "bg-elevatedBlue rounded-xl p-6 border border-gray-700 shadow-xl relative transition-all duration-300 flex flex-col";
+                setCard.id = setId;
+                
+                setCard.innerHTML = `
+                    <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-700">
+                        <h3 class="text-lg font-bold text-crispWhite set-title">Set ${setCount}</h3>
+                        <button class="remove-set-btn text-red-400 hover:text-red-300 hover:bg-red-900/30 p-1.5 rounded transition-colors" title="Remove Set">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="block text-xs font-semibold text-mutedGray mb-1.5 uppercase tracking-wider">Output Filename</label>
+                        <input type="text" class="filename-input w-full bg-deepBlue border border-gray-600 rounded-lg px-3 py-2 text-sm text-crispWhite focus:outline-none focus:border-vividYellow transition-colors" value="${defaultName}">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="block text-xs font-semibold text-mutedGray mb-1.5 uppercase tracking-wider">Select PDFs</label>
+                        <div class="relative w-full border-2 border-dashed border-gray-600 rounded-lg flex flex-col items-center justify-center p-4 hover:border-vividYellow hover:bg-deepBlue/80 bg-deepBlue cursor-pointer transition-all group">
+                            <input type="file" multiple accept="application/pdf" class="file-input absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                            <svg class="w-6 h-6 text-mutedGray group-hover:text-vividYellow mb-2 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                            <span class="text-xs font-medium text-mutedGray group-hover:text-vividYellow pointer-events-none transition-colors">Click or drag PDFs here</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow">
+                        <ul class="file-list space-y-2 mb-4 overflow-y-auto max-h-48 pr-1 custom-scrollbar"></ul>
+                    </div>
+                    
+                    <div class="mt-auto pt-4 border-t border-gray-700">
+                        <button class="merge-set-btn w-full py-2.5 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2">
+                            <span>Merge This Set</span>
+                            <div class="loader hidden"></div>
+                        </button>
+                    </div>
+                `;
+                
+                setsContainer.appendChild(setCard);
+                
+                // Event Listeners for this card
+                const fileInput = setCard.querySelector('.file-input');
+                const fileListEl = setCard.querySelector('.file-list');
+                const filenameInput = setCard.querySelector('.filename-input');
+                const removeSetBtn = setCard.querySelector('.remove-set-btn');
+                const mergeSetBtn = setCard.querySelector('.merge-set-btn');
+                
+                filenameInput.addEventListener('input', (e) => {
+                    setsData[setId].filename = e.target.value.trim();
+                });
+                
+                removeSetBtn.addEventListener('click', () => {
+                    delete setsData[setId];
+                    setCard.remove();
+                });
+                
+                fileInput.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        for (const file of e.target.files) {
+                            if (file.type === 'application/pdf') {
+                                setsData[setId].files.push(file);
+                            }
+                        }
+                        renderFileList(setId, fileListEl);
+                    }
+                    e.target.value = ''; // reset
+                });
+                
+                mergeSetBtn.addEventListener('click', () => {
+                    mergeSet(setId, mergeSetBtn);
+                });
+            }
+
+            function renderFileList(setId, fileListEl) {
+                fileListEl.innerHTML = '';
+                const files = setsData[setId].files;
+                
+                if (files.length === 0) {
+                    fileListEl.innerHTML = '<li class="text-xs text-center text-gray-500 italic py-2">No PDFs added yet</li>';
+                    return;
+                }
+
+                files.forEach((file, index) => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between items-center bg-deepBlue px-3 py-2 rounded-lg border border-gray-700 text-sm group hover:border-gray-500 transition-colors";
+                    
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2 overflow-hidden mr-2">
+                            <span class="text-vividYellow font-mono text-xs w-4">${index + 1}.</span>
+                            <span class="truncate text-crispWhite" title="${file.name}">${file.name}</span>
+                        </div>
+                        <div class="flex items-center gap-1 opacity-50 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                            <button class="move-up text-gray-400 hover:text-white p-1" title="Move Up" ${index === 0 ? 'disabled class="opacity-30 cursor-not-allowed p-1"' : ''}>↑</button>
+                            <button class="move-down text-gray-400 hover:text-white p-1" title="Move Down" ${index === files.length - 1 ? 'disabled class="opacity-30 cursor-not-allowed p-1"' : ''}>↓</button>
+                            <button class="remove-file text-red-400 hover:text-red-300 p-1 ml-1" title="Remove File">×</button>
+                        </div>
+                    `;
+                    
+                    const removeBtn = li.querySelector('.remove-file');
+                    if(removeBtn) {
+                        removeBtn.addEventListener('click', () => {
+                            setsData[setId].files.splice(index, 1);
+                            renderFileList(setId, fileListEl);
+                        });
+                    }
+                    
+                    const upBtn = li.querySelector('.move-up');
+                    if(upBtn && index > 0) {
+                        upBtn.addEventListener('click', () => {
+                            const temp = setsData[setId].files[index];
+                            setsData[setId].files[index] = setsData[setId].files[index-1];
+                            setsData[setId].files[index-1] = temp;
+                            renderFileList(setId, fileListEl);
+                        });
+                    }
+                    
+                    const downBtn = li.querySelector('.move-down');
+                    if(downBtn && index < files.length - 1) {
+                        downBtn.addEventListener('click', () => {
+                            const temp = setsData[setId].files[index];
+                            setsData[setId].files[index] = setsData[setId].files[index+1];
+                            setsData[setId].files[index+1] = temp;
+                            renderFileList(setId, fileListEl);
+                        });
+                    }
+                    
+                    fileListEl.appendChild(li);
+                });
+            }
+
+            async function mergeSet(setId, btnEl = null) {
+                const data = setsData[setId];
+                if (!data || data.files.length === 0) {
+                    alert(`Please add at least one PDF to ${data.filename || 'this set'}.`);
+                    return false;
+                }
+                
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.querySelector('.loader').classList.remove('hidden');
+                }
+                
+                try {
+                    const { PDFDocument } = PDFLib;
+                    const mergedPdf = await PDFDocument.create();
+                    
+                    for (const file of data.files) {
+                        const arrayBuffer = await file.arrayBuffer();
+                        const pdfDoc = await PDFDocument.load(arrayBuffer);
+                        const copiedPages = await mergedPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+                        copiedPages.forEach((page) => mergedPdf.addPage(page));
+                    }
+                    
+                    const pdfBytes = await mergedPdf.save();
+                    triggerDownload(pdfBytes, data.filename || `merged_set`);
+                    return true;
+                    
+                } catch (err) {
+                    console.error(err);
+                    alert('Failed to merge ' + (data.filename || 'set') + ': ' + err.message);
+                    return false;
+                } finally {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.querySelector('.loader').classList.add('hidden');
+                    }
+                }
+            }
+
+            function triggerDownload(bytes, filename) {
+                if (!filename.toLowerCase().endsWith('.pdf')) {
+                    filename += '.pdf';
+                }
+                const blob = new Blob([bytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            // Global Add Set
+            addSetBtn.addEventListener('click', createNewSet);
+
+            // Global Merge All
+            mergeAllBtn.addEventListener('click', async () => {
+                const setIds = Object.keys(setsData);
+                
+                const validSetIds = setIds.filter(id => setsData[id].files.length > 0);
+                
+                if (validSetIds.length === 0) {
+                    alert("No valid sets found. Please create a set and add at least one PDF.");
+                    return;
+                }
+
+                mergeAllBtn.disabled = true;
+                mergeAllText.textContent = 'Processing...';
+                mergeAllLoader.classList.remove('hidden');
+
+                // Merge all valid sets concurrently
+                const mergePromises = validSetIds.map(setId => {
+                    const btn = document.getElementById(setId).querySelector('.merge-set-btn');
+                    return mergeSet(setId, btn);
+                });
+
+                await Promise.allSettled(mergePromises);
+
+                mergeAllBtn.disabled = false;
+                mergeAllText.textContent = 'Merge All Sets';
+                mergeAllLoader.classList.add('hidden');
+            });
+
+            // Initialize with one set by default
+            createNewSet();
+        });
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(11, 19, 43, 0.5); 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #4B5563; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #6B7280; 
+        }
+    </style>
+</body>
+</html>
