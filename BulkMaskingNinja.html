@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Ninja | Visual Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- PDF.js for rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B132B',
+                        elevatedBlue: '#111C40',
+                        vividYellow: '#FFD700',
+                        mutedGray: '#9CA3AF',
+                        crispWhite: '#FFFFFF'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            background-color: #0B132B;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .dropzone-transition {
+            transition: all 0.3s ease;
+        }
+
+        .loader {
+            border: 4px solid rgba(255, 215, 0, 0.3);
+            border-top: 4px solid #FFD700;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .pdf-viewer-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .pdf-viewer-container::-webkit-scrollbar-track {
+            background: #0B132B;
+        }
+
+        .pdf-viewer-container::-webkit-scrollbar-thumb {
+            background: #4B5563;
+            border-radius: 4px;
+        }
+
+        .pdf-viewer-container::-webkit-scrollbar-thumb:hover {
+            background: #6B7280;
+        }
+
+        .text-mask-box {
+            position: absolute;
+            padding: 4px;
+            min-width: 100px;
+            min-height: 24px;
+            outline: none;
+            cursor: move;
+            resize: both;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            font-family: Helvetica, Arial, sans-serif;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            border: 2px dashed transparent;
+        }
+
+        .text-mask-box.horizontal-line {
+            min-height: 4px;
+            min-width: 50px;
+            resize: horizontal;
+            padding: 0;
+        }
+
+        .text-mask-box.image-watermark {
+            padding: 0;
+            background-color: transparent !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .text-mask-box.active-box {
+            border: 2px dashed #FFD700;
+            box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.3);
+            z-index: 50;
+        }
+
+        .text-mask-box::before {
+            content: '×';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 60;
+        }
+
+        .text-mask-box.active-box::before {
+            display: flex;
+        }
+
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid #4B5563;
+            border-radius: 4px;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 80px;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #FFD700;
+            cursor: pointer;
+            margin-top: -5px;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #4B5563;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+
+<body class="antialiased selection:bg-vividYellow selection:text-deepBlue">
+
+    <header class="w-full bg-elevatedBlue border-b border-gray-800 py-4 px-6 md:px-12 flex justify-between items-center shadow-lg z-10 sticky top-0">
+        <div class="flex items-center gap-3">
+            <svg class="w-8 h-8 text-vividYellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                </path>
+            </svg>
+            <h1 class="text-xl font-bold tracking-tight text-crispWhite">PDF<span class="text-vividYellow">Ninja</span>
+                Bulk Masking</h1>
+        </div>
+        
+        <nav class="hidden md:flex items-center gap-6">
+            <a href="index.html" class="text-sm font-semibold text-mutedGray hover:text-vividYellow transition-colors">Visual Editor</a>
+            <a href="BulkMaskingNinja.html" class="text-sm font-bold text-vividYellow border-b-2 border-vividYellow pb-1 transition-colors">Bulk Masking</a>
+            <a href="bulkmerge.html" class="text-sm font-semibold text-mutedGray hover:text-vividYellow transition-colors">Bulk Merging</a>
+        </nav>
+
+        <div
+            class="hidden lg:flex items-center gap-2 bg-deepBlue px-3 py-1.5 rounded-full border border-vividYellow/30">
+            <span class="relative flex h-2.5 w-2.5">
+                <span
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-vividYellow opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-vividYellow"></span>
+            </span>
+            <span class="text-xs font-semibold text-vividYellow uppercase tracking-wider">WYSIWYG Masking</span>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-[1400px] mx-auto">
+
+        <div id="introHeader" class="text-center mb-10 transition-all duration-500">
+            <h2 class="text-3xl md:text-5xl font-bold mb-4 text-crispWhite tracking-tight">Visually Mask & <br /> <span
+                    class="text-transparent bg-clip-text bg-gradient-to-r from-vividYellow to-yellow-200">Annotate
+                    Documents.</span></h2>
+            <p class="text-mutedGray text-base md:text-lg max-w-2xl mx-auto">
+                Draw shapes, custom image watermarks, and colored text boxes directly over underlying content.
+            </p>
+        </div>
+
+        <div id="dropzoneContainer"
+            class="w-full bg-elevatedBlue rounded-2xl shadow-2xl p-6 md:p-10 border border-gray-800 transition-all duration-500">
+            <div id="dropzone"
+                class="dropzone-transition relative w-full h-64 border-2 border-dashed border-gray-600 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-vividYellow bg-deepBlue hover:bg-opacity-80 group">
+                <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    accept="application/pdf">
+                <div class="flex flex-col items-center justify-center pointer-events-none" id="dropzoneContent">
+                    <svg class="w-16 h-16 text-mutedGray group-hover:text-vividYellow transition-colors duration-300 mb-4"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12">
+                        </path>
+                    </svg>
+                    <p
+                        class="text-lg font-medium text-crispWhite mb-1 group-hover:text-vividYellow transition-colors duration-300">
+                        Drag & Drop your PDF here</p>
+                    <p class="text-sm text-mutedGray">to begin visual editing</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="editorPanel"
+            class="hidden w-full flex-col bg-elevatedBlue rounded-2xl shadow-2xl border border-gray-800 overflow-hidden mt-2">
+
+            <!-- Editor Toolbar -->
+            <div class="bg-deepBlue p-3 border-b border-gray-700 flex flex-wrap items-center justify-between gap-4">
+
+                <div class="flex items-center gap-4 bg-elevatedBlue px-3 py-1.5 rounded-lg border border-gray-700">
+                    <button id="prevPageBtn"
+                        class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7">
+                            </path>
+                        </svg>
+                    </button>
+                    <span class="text-sm font-semibold font-mono text-crispWhite" id="pageIndicator">Page 1 / ?</span>
+                    <button id="nextPageBtn"
+                        class="text-mutedGray hover:text-vividYellow transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7">
+                            </path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div
+                    class="flex items-center gap-3 flex-wrap bg-elevatedBlue px-3 py-1.5 rounded-lg border border-gray-700">
+
+                    <div class="flex items-center gap-2 border-r border-gray-600 pr-3">
+                        <select id="editorFontSize"
+                            class="bg-deepBlue border border-gray-600 rounded px-2 py-1 text-sm text-crispWhite outline-none">
+                            <option value="12">12pt</option>
+                            <option value="16" selected>16pt</option>
+                            <option value="20">20pt</option>
+                            <option value="24">24pt</option>
+                            <option value="32">32pt</option>
+                        </select>
+                        <select id="editorFontStyle"
+                            class="bg-deepBlue border border-gray-600 rounded px-2 py-1 text-sm text-crispWhite outline-none">
+                            <option value="normal" selected>Normal</option>
+                            <option value="bold">Bold</option>
+                            <option value="italic">Italic</option>
+                            <option value="bold-italic">Bold Italic</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-3 border-r border-gray-600 pr-3">
+                        <div class="flex items-center gap-1" title="Text Color">
+                            <label class="text-xs font-semibold text-mutedGray">A:</label>
+                            <input type="color" id="editorTextColor" value="#000000"
+                                class="w-6 h-6 p-0 border-0 cursor-pointer rounded">
+                        </div>
+                        <div class="flex items-center gap-1" title="Background Color">
+                            <label class="text-xs font-semibold text-mutedGray">BG:</label>
+                            <input type="color" id="editorBgColor" value="#FFFFFF"
+                                class="w-6 h-6 p-0 border-0 cursor-pointer rounded">
+                        </div>
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" id="editorBgTransparent"
+                                class="w-3 h-3 text-vividYellow focus:ring-vividYellow rounded bg-deepBlue border-gray-600">
+                            <span class="text-xs text-mutedGray whitespace-nowrap">Clear BG</span>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center gap-3 border-r border-gray-600 pr-3">
+                        <button id="addHLineBtn"
+                            class="text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-white px-2 py-1.5 rounded transition-colors flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4">
+                                </path>
+                            </svg>
+                            <span class="whitespace-nowrap">Line</span>
+                        </button>
+
+                        <div class="relative">
+                            <input type="file" id="imageInput" class="hidden" accept="image/png, image/jpeg, image/jpg">
+                            <button id="addImageBtn"
+                                class="text-xs font-semibold bg-blue-900 hover:bg-blue-800 text-blue-100 border border-blue-700 px-2 py-1.5 rounded transition-colors flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z">
+                                    </path>
+                                </svg>
+                                <span class="whitespace-nowrap">Image</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-semibold text-mutedGray">Opacity:</label>
+                        <input type="range" id="editorOpacity" min="10" max="100" value="100">
+                        <div class="flex items-center">
+                            <input type="number" id="editorOpacityInput" min="10" max="100" value="100" class="bg-deepBlue border border-gray-600 rounded px-1 py-0.5 text-xs text-crispWhite outline-none w-12 text-center font-mono">
+                            <span class="text-xs text-mutedGray font-mono ml-1">%</span>
+                        </div>
+                        <div class="border-l border-gray-600 h-6 mx-1"></div>
+                        <button id="centerObjBtn"
+                            class="text-xs font-semibold bg-gray-700 hover:bg-gray-600 text-white px-2 py-1 rounded transition-colors"
+                            title="Center Selected Object">
+                            Center
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- PDF Canvas -->
+            <div id="pdfViewerContainer"
+                class="pdf-viewer-container relative w-full overflow-auto bg-gray-900 flex justify-center items-start p-8"
+                style="height: 65vh;">
+                <div id="pageWrapper" class="relative shadow-2xl bg-white transition-opacity duration-300"
+                    style="opacity: 0;">
+                    <canvas id="pdfCanvas" class="block"></canvas>
+                    <div id="overlayLayer" class="absolute top-0 left-0 w-full h-full cursor-crosshair"></div>
+                </div>
+            </div>
+
+            <!-- Footer Config -->
+            <div
+                class="bg-deepBlue p-4 border-t border-gray-700 flex flex-col lg:flex-row items-center justify-between gap-4">
+                <div class="flex flex-col gap-3">
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="preScrubToggle" class="sr-only peer" checked>
+                        <div
+                            class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-vividYellow">
+                        </div>
+                        <span
+                            class="ml-3 text-sm font-semibold text-mutedGray group-hover:text-crispWhite transition-colors">Auto-remove
+                            Structural Watermarks First</span>
+                    </label>
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="applyAllPagesToggle" class="sr-only peer" checked>
+                        <div
+                            class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-vividYellow">
+                        </div>
+                        <span class="ml-3 text-sm font-semibold text-vividYellow">Apply Placed Shapes/Masks/Images to
+                            All Pages</span>
+                    </label>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+                    <input type="file" id="changePdfInput" class="hidden" accept="application/pdf">
+                    <button id="changePdfBtn"
+                        class="w-full sm:w-auto px-6 py-2.5 bg-elevatedBlue border border-vividYellow text-vividYellow font-bold rounded-lg hover:bg-vividYellow hover:text-deepBlue transition-all duration-300 flex items-center justify-center gap-2">
+                        <span class="whitespace-nowrap">Change PDF</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                    </button>
+
+                    <input type="text" id="customFilename" placeholder="Custom Output Filename (Optional)"
+                        class="w-full sm:w-64 bg-elevatedBlue border border-gray-600 rounded-lg px-4 py-2.5 text-sm text-crispWhite focus:outline-none focus:border-vividYellow placeholder-gray-500">
+
+                    <button id="exportBtn"
+                        class="w-full sm:w-auto px-6 py-2.5 bg-vividYellow text-deepBlue font-bold rounded-lg hover:bg-yellow-400 hover:shadow-[0_0_15px_rgba(255,215,0,0.4)] transition-all duration-300 flex items-center justify-center gap-2">
+                        <span id="exportBtnText" class="whitespace-nowrap">Save & Export</span>
+                        <svg class="w-5 h-5" id="exportBtnIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4-4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <div class="loader hidden" id="exportLoader"></div>
+                    </button>
+                </div>
+            </div>
+
+            <div id="errorBox"
+                class="hidden m-4 p-4 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-sm"></div>
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // UI Elements
+            const dropzoneContainer = document.getElementById('dropzoneContainer');
+            const fileInput = document.getElementById('fileInput');
+            const introHeader = document.getElementById('introHeader');
+            const editorPanel = document.getElementById('editorPanel');
+            const pageWrapper = document.getElementById('pageWrapper');
+            const pdfCanvas = document.getElementById('pdfCanvas');
+            const overlayLayer = document.getElementById('overlayLayer');
+
+            const prevPageBtn = document.getElementById('prevPageBtn');
+            const nextPageBtn = document.getElementById('nextPageBtn');
+            const pageIndicator = document.getElementById('pageIndicator');
+
+            const editorFontSize = document.getElementById('editorFontSize');
+            const editorFontStyle = document.getElementById('editorFontStyle');
+            const editorTextColor = document.getElementById('editorTextColor');
+            const editorBgColor = document.getElementById('editorBgColor');
+            const editorBgTransparent = document.getElementById('editorBgTransparent');
+            const addHLineBtn = document.getElementById('addHLineBtn');
+            const addImageBtn = document.getElementById('addImageBtn');
+            const imageInput = document.getElementById('imageInput');
+            const editorOpacity = document.getElementById('editorOpacity');
+            const editorOpacityInput = document.getElementById('editorOpacityInput');
+
+            const preScrubToggle = document.getElementById('preScrubToggle');
+            const applyAllPagesToggle = document.getElementById('applyAllPagesToggle');
+            const changePdfBtn = document.getElementById('changePdfBtn');
+            const changePdfInput = document.getElementById('changePdfInput');
+            const customFilename = document.getElementById('customFilename');
+            const exportBtn = document.getElementById('exportBtn');
+            const exportBtnText = document.getElementById('exportBtnText');
+            const exportBtnIcon = document.getElementById('exportBtnIcon');
+            const exportLoader = document.getElementById('exportLoader');
+            const errorBox = document.getElementById('errorBox');
+
+            // State
+            let currentFile = null;
+            let fileArrayBuffer = null;
+            let pdfjsDoc = null;
+            let pageNum = 1;
+            let totalPages = 0;
+            let renderTask = null;
+            let isRendering = false;
+            let activeTextBox = null;
+
+            const VISUAL_SCALE = 1.5;
+
+            // pageAnnotations[pageNum] = [ {id, x, y, width, height, text, fontSize, fontStyle, textColor, bgColor, isTransparentBg, isLine, isImage, imgSrc, opacity} ]
+            let pageAnnotations = {};
+
+            const hexToRgbStruct = (hex) => {
+                let h = hex.replace('#', '');
+                if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+                return {
+                    r: parseInt(h.substring(0, 2), 16),
+                    g: parseInt(h.substring(2, 4), 16),
+                    b: parseInt(h.substring(4, 6), 16)
+                };
+            };
+            const rgbToHex = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+            const parseRgbString = (rgbStr) => {
+                if (!rgbStr || rgbStr === 'transparent' || rgbStr === 'rgba(0, 0, 0, 0)') return { r: 255, g: 255, b: 255, transparent: true };
+                const match = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+                if (match) return { r: parseInt(match[1]), g: parseInt(match[2]), b: parseInt(match[3]), transparent: false };
+                return { r: 255, g: 255, b: 255, transparent: false };
+            };
+
+            const showError = (msg) => {
+                errorBox.innerHTML = `<strong>Error:</strong> ${msg}`;
+                errorBox.classList.remove('hidden');
+                console.error("PDF Ninja Error:", msg);
+            };
+            const hideError = () => { errorBox.classList.add('hidden'); };
+
+            const handleFileSelect = async (file) => {
+                hideError();
+                if (!file || file.type !== 'application/pdf') {
+                    showError('Invalid file type. Please upload a PDF.');
+                    return;
+                }
+
+                currentFile = file;
+
+                try {
+                    dropzoneContainer.classList.add('hidden');
+                    introHeader.classList.add('hidden');
+                    editorPanel.classList.remove('hidden');
+                    editorPanel.classList.add('flex');
+
+                    exportBtnText.textContent = 'Loading...';
+                    exportBtn.disabled = true;
+
+                    fileArrayBuffer = await file.arrayBuffer();
+
+                    const loadingTask = pdfjsLib.getDocument({ data: fileArrayBuffer });
+                    pdfjsDoc = await loadingTask.promise;
+                    totalPages = pdfjsDoc.numPages;
+                    pageNum = 1;
+
+                    for (let i = 1; i <= totalPages; i++) {
+                        pageAnnotations[i] = [];
+                    }
+
+                    exportBtnText.textContent = 'Save & Export';
+                    exportBtn.disabled = false;
+
+                    await renderPage(pageNum);
+
+                } catch (error) {
+                    showError(`Failed to load PDF via pdf.js: ${error.message}`);
+                    editorPanel.classList.add('hidden');
+                    dropzoneContainer.classList.remove('hidden');
+                }
+            };
+
+            const renderPage = async (num) => {
+                if (isRendering) return;
+                isRendering = true;
+                pageWrapper.style.opacity = '0.5';
+
+                try {
+                    const page = await pdfjsDoc.getPage(num);
+                    const viewport = page.getViewport({ scale: VISUAL_SCALE });
+
+                    const ctx = pdfCanvas.getContext('2d');
+                    pdfCanvas.height = viewport.height;
+                    pdfCanvas.width = viewport.width;
+
+                    overlayLayer.style.width = viewport.width + 'px';
+                    overlayLayer.style.height = viewport.height + 'px';
+
+                    const renderContext = { canvasContext: ctx, viewport: viewport };
+                    renderTask = page.render(renderContext);
+                    await renderTask.promise;
+
+                    restoreAnnotationsToDOM(num);
+
+                    pageIndicator.textContent = `Page ${num} / ${totalPages}`;
+                    prevPageBtn.disabled = num <= 1;
+                    nextPageBtn.disabled = num >= totalPages;
+
+                    pageWrapper.style.opacity = '1';
+                } catch (err) {
+                    console.error("Render error:", err);
+                } finally {
+                    isRendering = false;
+                }
+            };
+
+            const queueRenderPage = (num) => {
+                if (renderTask) renderTask.cancel();
+                renderPage(num);
+            };
+
+            const changePage = (offset) => {
+                setActiveBox(null);
+                saveAnnotationsFromDOM(pageNum);
+
+                const newPage = pageNum + offset;
+                if (newPage >= 1 && newPage <= totalPages) {
+                    pageNum = newPage;
+                    queueRenderPage(pageNum);
+                }
+            };
+
+            prevPageBtn.addEventListener('click', () => changePage(-1));
+            nextPageBtn.addEventListener('click', () => changePage(1));
+
+            // --- Toolbar Logic ---
+            const setActiveBox = (box) => {
+                if (activeTextBox) activeTextBox.classList.remove('active-box');
+                activeTextBox = box;
+                if (box) {
+                    box.classList.add('active-box');
+
+                    if (!box.dataset.isImage && !box.dataset.isLine) {
+                        editorFontSize.value = parseInt(box.style.fontSize) || 16;
+                        let fw = box.style.fontWeight;
+                        let fs = box.style.fontStyle;
+                        if (fw === 'bold' && fs === 'italic') editorFontStyle.value = 'bold-italic';
+                        else if (fw === 'bold') editorFontStyle.value = 'bold';
+                        else if (fs === 'italic') editorFontStyle.value = 'italic';
+                        else editorFontStyle.value = 'normal';
+
+                        let tColor = parseRgbString(box.style.color);
+                        editorTextColor.value = rgbToHex(tColor.r, tColor.g, tColor.b);
+                    }
+
+                    if (!box.dataset.isImage) {
+                        let bColor = parseRgbString(box.style.backgroundColor);
+                        if (box.dataset.transparent === 'true' || box.style.backgroundColor === 'transparent') {
+                            editorBgTransparent.checked = true;
+                        } else {
+                            editorBgTransparent.checked = false;
+                            editorBgColor.value = rgbToHex(bColor.r, bColor.g, bColor.b);
+                        }
+                    }
+
+                    let op = parseFloat(box.style.opacity || 1) * 100;
+                    editorOpacity.value = op;
+                    editorOpacityInput.value = Math.round(op);
+                }
+            };
+
+            window.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.text-mask-box') || e.target.closest('#editorPanel header') || e.target.closest('.bg-deepBlue')) return;
+                setActiveBox(null);
+            });
+
+            const updateActiveBoxProperty = (prop, value) => {
+                if (!activeTextBox) return;
+                const isImage = activeTextBox.dataset.isImage === 'true';
+
+                if (prop === 'fontSize' && !isImage) {
+                    activeTextBox.style.fontSize = value + 'px';
+                } else if (prop === 'fontStyle' && !isImage) {
+                    if (value === 'normal') { activeTextBox.style.fontWeight = 'normal'; activeTextBox.style.fontStyle = 'normal'; }
+                    if (value === 'bold') { activeTextBox.style.fontWeight = 'bold'; activeTextBox.style.fontStyle = 'normal'; }
+                    if (value === 'italic') { activeTextBox.style.fontWeight = 'normal'; activeTextBox.style.fontStyle = 'italic'; }
+                    if (value === 'bold-italic') { activeTextBox.style.fontWeight = 'bold'; activeTextBox.style.fontStyle = 'italic'; }
+                } else if (prop === 'textColor' && !isImage) {
+                    activeTextBox.style.color = value;
+                } else if (prop === 'bgColor' && !isImage) {
+                    if (editorBgTransparent.checked) {
+                        activeTextBox.style.backgroundColor = 'transparent';
+                        activeTextBox.dataset.transparent = 'true';
+                    } else {
+                        activeTextBox.style.backgroundColor = value;
+                        activeTextBox.dataset.transparent = 'false';
+                    }
+                } else if (prop === 'opacity') {
+                    activeTextBox.style.opacity = value / 100;
+                }
+            };
+
+            editorFontSize.addEventListener('change', (e) => updateActiveBoxProperty('fontSize', e.target.value));
+            editorFontStyle.addEventListener('change', (e) => updateActiveBoxProperty('fontStyle', e.target.value));
+            editorTextColor.addEventListener('input', (e) => updateActiveBoxProperty('textColor', e.target.value));
+            editorBgColor.addEventListener('input', (e) => {
+                editorBgTransparent.checked = false;
+                updateActiveBoxProperty('bgColor', e.target.value);
+            });
+            editorBgTransparent.addEventListener('change', (e) => {
+                updateActiveBoxProperty('bgColor', editorBgColor.value);
+            });
+            editorOpacity.addEventListener('input', (e) => {
+                editorOpacityInput.value = e.target.value;
+                updateActiveBoxProperty('opacity', e.target.value);
+            });
+            
+            const handleOpacityInputChange = (e) => {
+                let val = parseInt(e.target.value);
+                if (isNaN(val)) return;
+                if (val < 10) val = 10;
+                if (val > 100) val = 100;
+                editorOpacity.value = val;
+                updateActiveBoxProperty('opacity', val);
+            };
+            
+            editorOpacityInput.addEventListener('input', handleOpacityInputChange);
+            editorOpacityInput.addEventListener('change', (e) => {
+                let val = parseInt(e.target.value);
+                if (isNaN(val)) val = 100;
+                if (val < 10) val = 10;
+                if (val > 100) val = 100;
+                e.target.value = val;
+                editorOpacity.value = val;
+                updateActiveBoxProperty('opacity', val);
+            });
+
+            const generateId = () => Math.random().toString(36).substr(2, 9);
+
+            const saveAnnotationsFromDOM = (pNum) => {
+                const boxes = overlayLayer.querySelectorAll('.text-mask-box');
+                const arr = [];
+                boxes.forEach(box => {
+                    const isLine = box.classList.contains('horizontal-line');
+                    const isImage = box.dataset.isImage === 'true';
+
+                    let fontStyle = 'normal';
+                    if (!isImage) {
+                        let fw = box.style.fontWeight;
+                        let fs = box.style.fontStyle;
+                        if (fw === 'bold' && fs === 'italic') fontStyle = 'bold-italic';
+                        else if (fw === 'bold') fontStyle = 'bold';
+                        else if (fs === 'italic') fontStyle = 'italic';
+                    }
+
+                    const bgRgb = parseRgbString(box.style.backgroundColor);
+                    const txtRgb = parseRgbString(box.style.color);
+                    const isTrans = box.dataset.transparent === 'true' || box.style.backgroundColor === 'transparent';
+                    const opacity = parseFloat(box.style.opacity || 1);
+
+                    arr.push({
+                        id: box.id || generateId(),
+                        x: parseFloat(box.style.left),
+                        y: parseFloat(box.style.top),
+                        width: box.offsetWidth,
+                        height: box.offsetHeight,
+                        text: isImage ? '' : box.innerText,
+                        fontSize: parseInt(box.style.fontSize) || 16,
+                        fontStyle: fontStyle,
+                        textColor: rgbToHex(txtRgb.r, txtRgb.g, txtRgb.b),
+                        bgColor: rgbToHex(bgRgb.r, bgRgb.g, bgRgb.b),
+                        isTransparentBg: isTrans,
+                        isLine: isLine,
+                        isImage: isImage,
+                        imgSrc: isImage ? box.dataset.imgSrc : null,
+                        opacity: opacity
+                    });
+                });
+                pageAnnotations[pNum] = arr;
+            };
+
+            const restoreAnnotationsToDOM = (pNum) => {
+                overlayLayer.innerHTML = '';
+                const arr = pageAnnotations[pNum] || [];
+                arr.forEach(ann => {
+                    createBoxElement(ann.x, ann.y, ann);
+                });
+            };
+
+            const createBoxElement = (x, y, data = null) => {
+                const box = document.createElement('div');
+                box.className = "text-mask-box";
+                box.id = data?.id || generateId();
+
+                const isLine = data?.isLine || false;
+                const isImage = data?.isImage || false;
+
+                box.dataset.isImage = isImage ? 'true' : 'false';
+
+                if (isLine) {
+                    box.classList.add('horizontal-line');
+                } else if (isImage) {
+                    box.classList.add('image-watermark');
+                    box.dataset.imgSrc = data.imgSrc;
+                    const imgEl = document.createElement('img');
+                    imgEl.src = data.imgSrc;
+                    imgEl.style.width = '100%';
+                    imgEl.style.height = '100%';
+                    imgEl.style.objectFit = 'fill';
+                    imgEl.style.pointerEvents = 'none';
+                    box.appendChild(imgEl);
+                } else {
+                    box.contentEditable = true;
+                    box.innerText = data?.text || '';
+                }
+
+                box.style.left = x + 'px';
+                box.style.top = y + 'px';
+
+                if (!isImage) {
+                    box.style.fontSize = (data?.fontSize || parseInt(editorFontSize.value)) + 'px';
+                    const styleVal = data?.fontStyle || editorFontStyle.value;
+                    if (styleVal === 'bold') box.style.fontWeight = 'bold';
+                    else if (styleVal === 'italic') box.style.fontStyle = 'italic';
+                    else if (styleVal === 'bold-italic') { box.style.fontWeight = 'bold'; box.style.fontStyle = 'italic'; }
+
+                    box.style.color = data?.textColor || editorTextColor.value;
+                    const isTrans = data ? data.isTransparentBg : editorBgTransparent.checked;
+                    box.dataset.transparent = isTrans ? 'true' : 'false';
+                    box.style.backgroundColor = isTrans ? 'transparent' : (data?.bgColor || editorBgColor.value);
+                }
+
+                box.style.opacity = data?.opacity !== undefined ? data.opacity : (parseInt(editorOpacity.value) / 100);
+
+                if (data?.width) box.style.width = data.width + 'px';
+                if (data?.height) box.style.height = data.height + 'px';
+
+                if (isLine && !data) {
+                    box.style.width = '150px';
+                    box.style.height = '4px';
+                }
+
+                box.addEventListener('click', (e) => {
+                    if (e.offsetX > box.offsetWidth - 15 && e.offsetY < 15) {
+                        box.remove();
+                        setActiveBox(null);
+                    }
+                    e.stopPropagation();
+                });
+
+                let isDragging = false;
+                let startX, startY, initialLeft, initialTop;
+
+                box.addEventListener('mousedown', (e) => {
+                    setActiveBox(box);
+                    if (e.offsetX > box.offsetWidth - 15 && e.offsetY > box.offsetHeight - 15) return;
+                    if (document.activeElement === box && !isLine && !isImage) return;
+
+                    isDragging = true;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    initialLeft = parseFloat(box.style.left || 0);
+                    initialTop = parseFloat(box.style.top || 0);
+                    e.stopPropagation();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    box.style.left = (initialLeft + dx) + 'px';
+                    box.style.top = (initialTop + dy) + 'px';
+                });
+
+                window.addEventListener('mouseup', () => {
+                    isDragging = false;
+                });
+
+                box.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        box.blur();
+                        setActiveBox(null);
+                        if (box.innerText.trim() === '' && !isLine && !isImage) box.remove();
+                    }
+                });
+
+                overlayLayer.appendChild(box);
+                setActiveBox(box);
+
+                if (!data && !isLine && !isImage) box.focus();
+                return box;
+            };
+
+            overlayLayer.addEventListener('click', (e) => {
+                if (e.target !== overlayLayer) return;
+                createBoxElement(e.offsetX, e.offsetY);
+            });
+
+            addHLineBtn.addEventListener('click', () => {
+                const viewportCenter = pdfCanvas.offsetHeight / 2;
+                createBoxElement(100, viewportCenter, { isLine: true });
+            });
+
+            addImageBtn.addEventListener('click', () => {
+                imageInput.click();
+            });
+
+            const centerObjBtn = document.getElementById('centerObjBtn');
+            centerObjBtn.addEventListener('click', () => {
+                if (!activeTextBox) return;
+                const cw = pdfCanvas.offsetWidth;
+                const ch = pdfCanvas.offsetHeight;
+                const ow = activeTextBox.offsetWidth;
+                const oh = activeTextBox.offsetHeight;
+                activeTextBox.style.left = (cw / 2 - ow / 2) + 'px';
+                activeTextBox.style.top = (ch / 2 - oh / 2) + 'px';
+            });
+
+            imageInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const imgSrc = event.target.result;
+                    // Pre-load image to get natural aspect ratio
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.naturalWidth;
+                        let h = img.naturalHeight;
+
+                        // Scale down if too large
+                        const maxW = 300;
+                        if (w > maxW) {
+                            h = (maxW / w) * h;
+                            w = maxW;
+                        }
+
+                        const viewportCenterY = (pdfCanvas.offsetHeight / 2) - (h / 2);
+                        const viewportCenterX = (pdfCanvas.offsetWidth / 2) - (w / 2);
+
+                        createBoxElement(viewportCenterX, viewportCenterY, {
+                            isImage: true,
+                            imgSrc: imgSrc,
+                            width: w,
+                            height: h,
+                            opacity: parseInt(editorOpacity.value) / 100
+                        });
+                    };
+                    img.src = imgSrc;
+                };
+                reader.readAsDataURL(file);
+                imageInput.value = ''; // reset
+            });
+
+            // Change PDF
+            changePdfBtn.addEventListener('click', () => {
+                changePdfInput.click();
+            });
+
+            changePdfInput.addEventListener('change', async function () {
+                if (this.files.length > 0) {
+                    const file = this.files[0];
+                    hideError();
+                    if (!file || file.type !== 'application/pdf') {
+                        showError('Invalid file type. Please upload a PDF.');
+                        return;
+                    }
+
+                    // Save current annotations
+                    setActiveBox(null);
+                    saveAnnotationsFromDOM(pageNum);
+
+                    currentFile = file;
+                    
+                    try {
+                        exportBtnText.textContent = 'Loading...';
+                        exportBtn.disabled = true;
+
+                        fileArrayBuffer = await file.arrayBuffer();
+                        const loadingTask = pdfjsLib.getDocument({ data: fileArrayBuffer });
+                        pdfjsDoc = await loadingTask.promise;
+                        totalPages = pdfjsDoc.numPages;
+                        
+                        // Keep existing annotations, just initialize new pages if PDF has more pages
+                        for (let i = 1; i <= totalPages; i++) {
+                            if (!pageAnnotations[i]) {
+                                pageAnnotations[i] = [];
+                            }
+                        }
+
+                        // Adjust pageNum if the new PDF has fewer pages
+                        if (pageNum > totalPages) {
+                            pageNum = totalPages;
+                        }
+                        if (pageNum < 1) pageNum = 1;
+
+                        exportBtnText.textContent = 'Save & Export';
+                        exportBtn.disabled = false;
+
+                        await renderPage(pageNum);
+                    } catch (error) {
+                        showError(`Failed to load new PDF via pdf.js: ${error.message}`);
+                        exportBtnText.textContent = 'Save & Export';
+                        exportBtn.disabled = false;
+                    }
+                }
+                this.value = ''; // reset
+            });
+
+            // Drag Drop
+            fileInput.addEventListener('change', function () {
+                if (this.files.length > 0) handleFileSelect(this.files[0]);
+            });
+            const dropzone = document.getElementById('dropzone');
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, ev => ev.preventDefault()));
+            ['dragenter', 'dragover'].forEach(e => dropzone.addEventListener(e, () => dropzone.classList.add('border-vividYellow')));
+            ['dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, () => dropzone.classList.remove('border-vividYellow')));
+            dropzone.addEventListener('drop', (e) => {
+                if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
+            });
+
+            // Final PDF Compilation
+            const base64ToUint8Array = (base64) => {
+                const binary_string = window.atob(base64.split(',')[1]);
+                const len = binary_string.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binary_string.charCodeAt(i);
+                }
+                return bytes;
+            };
+
+            exportBtn.addEventListener('click', async () => {
+                setActiveBox(null);
+                saveAnnotationsFromDOM(pageNum);
+
+                hideError();
+                exportBtn.disabled = true;
+                exportBtnText.textContent = 'Compiling...';
+                exportBtnIcon.style.display = 'none';
+                exportLoader.classList.remove('hidden');
+
+                try {
+                    const { PDFDocument, PDFName, StandardFonts, rgb } = PDFLib;
+                    const freshArrayBuffer = await currentFile.arrayBuffer();
+                    const pdfDoc = await PDFDocument.load(freshArrayBuffer);
+                    const pages = pdfDoc.getPages();
+
+                    if (preScrubToggle.checked) {
+                        const artifactSignatures = {};
+                        for (let i = 0; i < pages.length; i++) {
+                            const pageNode = pages[i].node;
+                            if (pageNode.has(PDFName.of('Resources'))) {
+                                let res = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
+                                if (res && res.has && res.has(PDFName.of('XObject'))) {
+                                    let xObjects = pdfDoc.context.lookup(res.get(PDFName.of('XObject')));
+                                    if (xObjects && typeof xObjects.keys === 'function') {
+                                        for (const key of xObjects.keys()) {
+                                            let dictObj = pdfDoc.context.lookup(xObjects.get(key));
+                                            if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
+                                            if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
+                                                let st = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
+                                                let subtypeStr = st ? st.decodeText() : '';
+                                                if (subtypeStr === 'Image' || subtypeStr === 'Form') {
+                                                    let sig = subtypeStr;
+                                                    if (subtypeStr === 'Image') {
+                                                        let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
+                                                        let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
+                                                        sig += `_${w}x${h}`;
+                                                    } else if (subtypeStr === 'Form') {
+                                                        let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
+                                                        sig += `_${bbox}`;
+                                                    }
+                                                    if (!artifactSignatures[sig]) artifactSignatures[sig] = new Set();
+                                                    artifactSignatures[sig].add(i);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        const watermarkSignatures = new Set();
+                        for (const [sig, pageSet] of Object.entries(artifactSignatures)) {
+                            if ((pageSet.size / pages.length > 0.3) || (pages.length > 1 && pageSet.size > 1 && pages.length <= 3)) {
+                                watermarkSignatures.add(sig);
+                            }
+                        }
+
+                        for (let i = 0; i < pages.length; i++) {
+                            const pageNode = pages[i].node;
+                            if (pageNode.has(PDFName.of('Resources'))) {
+                                let res = pdfDoc.context.lookup(pageNode.get(PDFName.of('Resources')));
+                                if (res && res.has && res.has(PDFName.of('XObject'))) {
+                                    let xObjects = pdfDoc.context.lookup(res.get(PDFName.of('XObject')));
+                                    if (xObjects && typeof xObjects.keys === 'function') {
+                                        for (const key of xObjects.keys()) {
+                                            let dictObj = pdfDoc.context.lookup(xObjects.get(key));
+                                            if (dictObj && typeof dictObj.dict === 'object' && dictObj.dict !== null) dictObj = dictObj.dict;
+                                            if (dictObj && dictObj.has && dictObj.has(PDFName.of('Subtype'))) {
+                                                let st = pdfDoc.context.lookup(dictObj.get(PDFName.of('Subtype')));
+                                                let subtypeStr = st ? st.decodeText() : '';
+                                                if (subtypeStr === 'Image' || subtypeStr === 'Form') {
+                                                    let sig = subtypeStr;
+                                                    if (subtypeStr === 'Image') {
+                                                        let w = dictObj.has(PDFName.of('Width')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Width'))) : '0';
+                                                        let h = dictObj.has(PDFName.of('Height')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('Height'))) : '0';
+                                                        sig += `_${w}x${h}`;
+                                                    } else if (subtypeStr === 'Form') {
+                                                        let bbox = dictObj.has(PDFName.of('BBox')) ? pdfDoc.context.lookup(dictObj.get(PDFName.of('BBox'))).toString() : 'unknown';
+                                                        sig += `_${bbox}`;
+                                                    }
+                                                    if (watermarkSignatures.has(sig)) xObjects.delete(key);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    const fHelvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                    const fHelveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                    const fHelveticaItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+                    const fHelveticaBoldItalic = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+
+                    let globalAnnotations = [];
+                    if (applyAllPagesToggle.checked) {
+                        for (let p = 1; p <= pages.length; p++) {
+                            const anns = pageAnnotations[p] || [];
+                            globalAnnotations.push(...anns);
+                        }
+                    }
+
+                    // Cache for embedded images to prevent bloat
+                    const embeddedImagesCache = {};
+
+                    for (let i = 0; i < pages.length; i++) {
+                        const pageNumIndex = i + 1;
+                        const annotations = applyAllPagesToggle.checked ? globalAnnotations : (pageAnnotations[pageNumIndex] || []);
+
+                        if (!annotations || annotations.length === 0) continue;
+
+                        const page = pages[i];
+                        const { height: pdfNativeHeight } = page.getSize();
+                        const SCALE = VISUAL_SCALE;
+
+                        for (const ann of annotations) {
+                            const pdfW = ann.width / SCALE;
+                            const pdfH = ann.height / SCALE;
+                            const pdfX = ann.x / SCALE;
+                            const pdfY = pdfNativeHeight - (ann.y / SCALE) - pdfH;
+                            const currentOpacity = ann.opacity !== undefined ? ann.opacity : 1;
+
+                            if (ann.isImage) {
+                                // Render Image
+                                let pdfImage = embeddedImagesCache[ann.imgSrc];
+                                if (!pdfImage) {
+                                    const imgBytes = base64ToUint8Array(ann.imgSrc);
+                                    if (ann.imgSrc.startsWith('data:image/png')) {
+                                        pdfImage = await pdfDoc.embedPng(imgBytes);
+                                    } else {
+                                        pdfImage = await pdfDoc.embedJpg(imgBytes);
+                                    }
+                                    embeddedImagesCache[ann.imgSrc] = pdfImage;
+                                }
+
+                                page.drawImage(pdfImage, {
+                                    x: pdfX,
+                                    y: pdfY,
+                                    width: pdfW,
+                                    height: pdfH,
+                                    opacity: currentOpacity
+                                });
+
+                            } else {
+                                // Render Background
+                                if (!ann.isTransparentBg) {
+                                    const bgC = hexToRgbStruct(ann.bgColor);
+                                    page.drawRectangle({
+                                        x: pdfX,
+                                        y: pdfY,
+                                        width: pdfW,
+                                        height: pdfH,
+                                        color: rgb(bgC.r / 255, bgC.g / 255, bgC.b / 255),
+                                        opacity: currentOpacity
+                                    });
+                                }
+
+                                // Render Text
+                                if (!ann.isLine && ann.text.trim() !== '') {
+                                    const txtC = hexToRgbStruct(ann.textColor);
+                                    const pdfFontSize = ann.fontSize / SCALE;
+
+                                    let activeFont = fHelvetica;
+                                    if (ann.fontStyle === 'bold') activeFont = fHelveticaBold;
+                                    else if (ann.fontStyle === 'italic') activeFont = fHelveticaItalic;
+                                    else if (ann.fontStyle === 'bold-italic') activeFont = fHelveticaBoldItalic;
+
+                                    const lines = ann.text.split('\n');
+                                    const lineHeight = pdfFontSize * 1.2;
+
+                                    for (let l = 0; l < lines.length; l++) {
+                                        page.drawText(lines[l], {
+                                            x: pdfX + (4 / SCALE),
+                                            y: pdfY + pdfH - pdfFontSize - (2 / SCALE) - (l * lineHeight),
+                                            size: pdfFontSize,
+                                            font: activeFont,
+                                            color: rgb(txtC.r / 255, txtC.g / 255, txtC.b / 255),
+                                            opacity: currentOpacity
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    const modifiedPdfBytes = await pdfDoc.save();
+                    const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = url;
+
+                    let finalName = customFilename.value.trim();
+                    if (!finalName) finalName = `PDF_Ninja_Edited_${currentFile.name}`;
+                    if (!finalName.toLowerCase().endsWith('.pdf')) finalName += '.pdf';
+
+                    downloadLink.download = finalName;
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                    exportBtnText.textContent = 'Saved Successfully!';
+                    setTimeout(() => {
+                        exportBtnText.textContent = 'Save & Export';
+                    }, 3000);
+
+                } catch (error) {
+                    showError(`Failed to compile PDF: ${error.message}`);
+                    exportBtnText.textContent = 'Save & Export';
+                } finally {
+                    exportBtn.disabled = false;
+                    exportBtnIcon.style.display = 'block';
+                    exportLoader.classList.add('hidden');
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>
